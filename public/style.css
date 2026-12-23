@@ -291,9 +291,8 @@ footer { background: var(--night); padding: 18px 16px; font-size: 14px; } footer
 
 /* Shared tables */
 .picker h2 { font-size: 20px; margin: 28px 0 12px; }
-.ways { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
-.way { background: var(--cream); color: var(--ink); border-radius: 16px; padding: 18px 20px; text-decoration: none; box-shadow: 0 4px 0 #0005; }
-.way b { display: block; font: 400 20px/1.2 var(--sign); margin-bottom: 4px; } .way:first-child { background: var(--gold); }
+.way { display: block; background: var(--gold); color: var(--ink); border-radius: 18px; padding: 24px 20px; margin-bottom: 12px; text-decoration: none; box-shadow: 0 5px 0 #0005; font-weight: 600; }
+.way b { display: block; font: 400 clamp(21px, 6.6vw, 28px)/1.15 var(--sign); margin-bottom: 6px; }
 .tcard { background: var(--deep); border-radius: 16px; padding: 14px 16px; margin-bottom: 12px; }
 .tp > div { display: flex; align-items: center; gap: 10px; padding: 4px 0; } .tp .face { width: 36px; height: 36px; }
 .tp span { flex: 1; overflow: hidden; text-overflow: ellipsis; } .tp b, #who b { font-variant-numeric: tabular-nums; }

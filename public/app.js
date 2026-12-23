@@ -125,7 +125,7 @@ function social() {
     const people = r.tables.reduce((n, t) => n + t.seats.length, 0), some = r.tables.length;
     const html = some
       ? `<div><b>${people === 1 ? '1 player is' : people + ' players are'} looking for company</b><span>${some === 1 ? '1 open table' : some + ' open tables'} right now</span></div><button class="btn go" id="hop">Jump in</button>`
-      : `<div><b>${r.full ? 'Every shared table is full' : 'No open tables right now'}</b><span>Start one and others can jump in</span></div><button class="btn go" id="begin">Start one</button>`;
+      : `<div><b>${r.full ? 'Every public table is full' : 'No open tables right now'}</b><span>Start one and others can jump in</span></div><button class="btn go" id="begin">Start one</button>`;
     const cards = some ? `<h2>Open tables</h2>${r.tables.map(t => tableCard(t.game, t, today(), GAMES[t.game].name)).join('')}` : '';
     if (html + cards === last) return; // left alone when nothing changed, so a tap never misses
     last = html + cards;
@@ -146,7 +146,7 @@ function social() {
   };
   const begin = () => {
     if (S.me.table) { location.hash = `${S.me.table.game}/${newTableId()}`; return; }
-    $('#pick').textContent = 'Pick a game for your shared table';
+    $('#pick').textContent = 'Pick a game for your public table';
     view.querySelector('.tiles').innerHTML = tiles(true);
     $('#pick').scrollIntoView({ block: 'start', behavior: 'smooth' });
   };
@@ -324,15 +324,15 @@ function picker(id) {
   const g = GAMES[id];
   view.innerHTML = `<div class="room picker"><div class="head"><a class="back" href="#lobby" aria-label="Back to the lobby">←</a><h1>${g.name}</h1></div>
     ${S.me.table ? '<p class="notice">Your open round is waiting. Take any seat to finish it.</p>' : ''}
-    <div class="ways"><a class="way" href="#${id}/alone"><b>Sit alone</b>Just you and the house</a>
-      <a class="way" href="#${id}/${newTableId()}"><b>Start a shared table</b>Up to 5 players, with a chat</a></div>
-    <h2>Tables in session</h2><div id="tables" aria-live="polite"><p>Looking for tables…</p></div></div>`;
+    <a class="way" href="#${id}/${newTableId()}"><b>Start a public table</b>Others can jump in. Up to 5 players, with a chat.</a>
+    <a class="btn quiet wide" href="#${id}/alone">Play alone</a>
+    <h2>Join an open table</h2><div id="tables" aria-live="polite"><p>Looking for tables…</p></div></div>`;
   let last = '';
   const load = async () => {
     const r = await api('tables?game=' + id), el = $('#tables');
     if (!el || location.hash !== '#' + id) return;
     if (r.status === 401) { S.me = null; return show(); }
-    const html = r.error ? `<p>${esc(r.error)}</p>` : (r.tables.map(t => tableCard(id, t, today())).join('') || `<p>${r.full ? '' : 'Nobody is at a shared table right now. Start one and others can join you.'}</p>`)
+    const html = r.error ? `<p>${esc(r.error)}</p>` : (r.tables.map(t => tableCard(id, t, today())).join('') || `<p>${r.full ? '' : 'Nobody is at a public table right now. Start one and others can join you.'}</p>`)
       + (r.full ? `<p>${r.full === 1 ? '1 table is' : r.full + ' tables are'} full.</p>` : '');
     if (html !== last) el.innerHTML = last = html; // left alone when nothing changed, so a tap never misses
   };
