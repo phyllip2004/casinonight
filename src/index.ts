@@ -78,6 +78,11 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     case '/api/logout':
       if (s) await player(s.username).logout(s.token);
       return json({ ok: true }, 200, { 'set-cookie': cookie('', url, 0) });
+    case '/api/avatar': {
+      if (!s) return fail(401, 'Please sign in again.');
+      const r = await player(s.username).setAvatar(s.token, body.avatar);
+      return r.ok ? json({ ok: true }) : fail(r.status, r.error);
+    }
     case '/api/play': {
       if (!s) return fail(401, 'Please sign in again.');
       const r = await player(s.username).play(s.token, body);

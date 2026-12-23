@@ -1,11 +1,17 @@
 import { DurableObject } from 'cloudflare:workers';
+import { defaultAvatar } from '../public/avatar.js';
 import { START } from './engine/index.ts';
 import type { Env } from './index.ts';
+import { winnerPicture } from './picture.ts';
 import { today } from './util.ts';
-import { NotConnected, type XTokens, postToX, winnerText, xTokens } from './x.ts';
+import { NotConnected, type XTokens, postToX, uploadToX, winnerText, xTokens } from './x.ts';
 
-type WinnerRow = { day: string; username: string; balance: number; players: number; status: string; tries: number };
+type WinnerRow = { day: string; username: string; balance: number; players: number; status: string; tries: number; avatar: string | null };
+type Ranked = { username: string; balance: number; avatar: string | null };
+const withFace = <T extends Ranked>(r: T) => ({ ...r, avatar: r.avatar ?? defaultAvatar(r.username) });
 const MAX_TRIES = 30;
+/** After this many failed tries the post goes out without its picture. */
+const PICTURE_TRIES = 2;
 
 /** A single object that keeps the worldwide leaderboard, closes each day and announces the winner. */
 export class House extends DurableObject<Env> {
@@ -22,6 +28,11 @@ export class House extends DurableObject<Env> {
       CREATE TABLE IF NOT EXISTS winners (day TEXT PRIMARY KEY, username TEXT, balance INTEGER, players INTEGER, status TEXT, tries INTEGER DEFAULT 0, post_id TEXT, error TEXT);
       CREATE TABLE IF NOT EXISTS signups (day TEXT, ip TEXT, n INTEGER, PRIMARY KEY (day, ip));
     `);
+    // Added after the first release, so existing tables have to gain the column.
+    for (const table of ['scores', 'winners']) {
+      const has = this.sql.exec<{ name: string }>(`SELECT name FROM pragma_table_info('${table}')`).toArray().some(c => c.name === 'avatar');
+      if (!has) this.sql.exec(`ALTER TABLE ${table} ADD COLUMN avatar TEXT`);
+    }
     this.testers = new Set((env.TEST_ACCOUNTS ?? '').toLowerCase().split(',').filter(Boolean));
     for (const name of this.testers) this.sql.exec('DELETE FROM scores WHERE lower(username) = ?', name);
   }
@@ -40,12 +51,18 @@ export class House extends DurableObject<Env> {
     return next.access;
   }
 
-  async report(day: string, username: string, balance: number, at: number) {
+  async report(day: string, username: string, balance: number, at: number, avatar = defaultAvatar(username)) {
     if (this.testers.has(username.toLowerCase())) return;
     if (this.sql.exec('SELECT 1 FROM winners WHERE day = ?', day).toArray().length) return; // too late, day closed
     this.sql.exec(
-      `INSERT INTO scores VALUES (?, ?, ?, ?) ON CONFLICT DO UPDATE SET balance = excluded.balance, at = excluded.at
-       WHERE excluded.at >= scores.at`, day, username, balance, at);
+      `INSERT INTO scores (day, username, balance, at, avatar) VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT DO UPDATE SET balance = excluded.balance, at = excluded.at, avatar = excluded.avatar
+       WHERE excluded.at >= scores.at`, day, username, balance, at, avatar);
+  }
+
+  /** Shows a new avatar at once for anyone already ranked. */
+  async setAvatar(username: string, avatar: string) {
+    this.sql.exec('UPDATE scores SET avatar = ? WHERE username = ?', avatar, username);
   }
 
   /** Reserves one of the day's sign-ups for this address. */
@@ -56,8 +73,8 @@ export class House extends DurableObject<Env> {
 
   async leaderboard(username: string | null) {
     const day = today();
-    const top = this.sql.exec<{ username: string; balance: number }>(
-      'SELECT username, balance FROM scores WHERE day = ? ORDER BY balance DESC, at LIMIT 20', day).toArray();
+    const top = this.sql.exec<Ranked>(
+      'SELECT username, balance, avatar FROM scores WHERE day = ? ORDER BY balance DESC, at LIMIT 20', day).toArray().map(withFace);
     const players = this.sql.exec<{ n: number }>('SELECT COUNT(*) n FROM scores WHERE day = ?', day).one().n;
     let rank: number | null = null;
     if (username) {
@@ -65,9 +82,9 @@ export class House extends DurableObject<Env> {
       if (mine) rank = 1 + this.sql.exec<{ n: number }>(
         'SELECT COUNT(*) n FROM scores WHERE day = ? AND (balance > ? OR (balance = ? AND at < ?))', day, mine.balance, mine.balance, mine.at).one().n;
     }
-    const champion = this.sql.exec<{ day: string; username: string; balance: number }>(
-      'SELECT day, username, balance FROM winners WHERE day = ?', today(Date.now() - 86_400_000)).toArray()[0] ?? null;
-    return { top, players, rank, champion: champion && { ...champion, profit: champion.balance - START } };
+    const champion = this.sql.exec<Ranked & { day: string }>(
+      'SELECT day, username, balance, avatar FROM winners WHERE day = ?', today(Date.now() - 86_400_000)).toArray()[0] ?? null;
+    return { top, players, rank, champion: champion && { ...withFace(champion), profit: champion.balance - START } };
   }
 
   /** Closes every finished day, then sends any winner post still outstanding. Safe to run repeatedly. */
@@ -76,9 +93,9 @@ export class House extends DurableObject<Env> {
     this.ctx.storage.transactionSync(() => {
       const days = this.sql.exec<{ day: string }>('SELECT DISTINCT day FROM scores WHERE day < ? ORDER BY day', now).toArray();
       for (const { day } of days) {
-        const top = this.sql.exec<{ username: string; balance: number }>('SELECT username, balance FROM scores WHERE day = ? ORDER BY balance DESC, at LIMIT 1', day).one();
+        const top = this.sql.exec<Ranked>('SELECT username, balance, avatar FROM scores WHERE day = ? ORDER BY balance DESC, at LIMIT 1', day).one();
         const players = this.sql.exec<{ n: number }>('SELECT COUNT(*) n FROM scores WHERE day = ?', day).one().n;
-        this.sql.exec("INSERT OR IGNORE INTO winners (day, username, balance, players, status) VALUES (?, ?, ?, ?, 'pending')", day, top.username, top.balance, players);
+        this.sql.exec("INSERT OR IGNORE INTO winners (day, username, balance, players, avatar, status) VALUES (?, ?, ?, ?, ?, 'pending')", day, top.username, top.balance, players, top.avatar);
       }
       // The reset: every score and sign-up record from before today is erased.
       this.sql.exec('DELETE FROM scores WHERE day < ?', now);
@@ -102,7 +119,15 @@ export class House extends DurableObject<Env> {
       }
       this.sql.exec('UPDATE winners SET tries = tries + 1 WHERE day = ?', w.day);
       try {
-        const id = await postToX(this.env, text, await this.xAccess());
+        const access = await this.xAccess();
+        let media: string | undefined;
+        try {
+          if (w.tries < PICTURE_TRIES) media = await uploadToX(this.env, await winnerPicture(withFace(w)), access);
+        } catch (e) {
+          if (e instanceof NotConnected || w.tries + 1 < PICTURE_TRIES) throw e;
+          console.error({ message: 'The winner picture failed, posting text only', day: w.day, error: String(e) });
+        }
+        const id = await postToX(this.env, text, access, media);
         this.sql.exec("UPDATE winners SET status = 'posted', post_id = ?, error = NULL WHERE day = ?", id, w.day);
         console.log({ message: 'Posted the winner to X', day: w.day, id });
       } catch (e) {

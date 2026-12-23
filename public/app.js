@@ -1,4 +1,5 @@
 import { POSTER, SCENES } from './art.js';
+import { PARTS, avatarSvg, randomAvatar, setPart } from './avatar.js';
 import { GAMES, usd } from './games.js';
 
 const $ = s => document.querySelector(s);
@@ -33,7 +34,7 @@ const profit = b => { const p = b - 50000; return !p ? 'Even' : `<span class="${
 function top() {
   $('#top').innerHTML = `<div class="bar"><a class="brand" href="#lobby" aria-label="Casino Night lobby">Casino Night</a>
     <div class="stat">Resets in<b class="clock">${clock()}</b></div>
-    ${S.me ? `<div class="stat money"><b>${usd(S.me.balance)}</b>${profit(S.me.balance)}</div>` : ''}</div>`;
+    ${S.me ? `<div class="stat money"><b>${usd(S.me.balance)}</b>${profit(S.me.balance)}</div><a class="me" href="#avatar" aria-label="Change your avatar">${avatarSvg(S.me.avatar)}</a>` : ''}</div>`;
 }
 let turning = false;
 setInterval(async () => {
@@ -57,8 +58,8 @@ function board() {
   const b = S.board;
   if (!b) return '';
   const c = b.champion;
-  return (c ? `<div class="champ">${c.profit > 0 ? "Yesterday's winner" : 'The house won yesterday. Closest was'}<b>${esc(c.username)}</b>${c.profit > 0 ? `earned ${usd(c.profit)}` : `finished with ${usd(c.balance)}`}</div>` : '') +
-    `<div class="board"><h2>Today's leaders</h2>${b.top.length ? `<ol>${b.top.slice(0, 10).map((p, i) => `<li class="${p.username === S.me?.username ? 'me' : ''}"><span>${i + 1}</span><span>${esc(p.username)}</span><b>${usd(p.balance)}</b></li>`).join('')}</ol>` : '<p>Nobody has placed a bet yet today. First on the board gets the top spot.</p>'}
+  return (c ? `<div class="champ">${avatarSvg(c.avatar)}<div>${c.profit > 0 ? "Yesterday's winner" : 'The house won yesterday. Closest was'}<b>${esc(c.username)}</b>${c.profit > 0 ? `earned ${usd(c.profit)}` : `finished with ${usd(c.balance)}`}</div></div>` : '') +
+    `<div class="board"><h2>Today's leaders</h2>${b.top.length ? `<ol>${b.top.slice(0, 10).map((p, i) => `<li class="${p.username === S.me?.username ? 'me' : ''}"><span>${i + 1}</span>${avatarSvg(p.avatar)}<span>${esc(p.username)}</span><b>${usd(p.balance)}</b></li>`).join('')}</ol>` : '<p>Nobody has placed a bet yet today. First on the board gets the top spot.</p>'}
     <p>${b.rank ? `You are number ${b.rank.toLocaleString('en-US')} of ${b.players.toLocaleString('en-US')}. ` : ''}${window.casinoDemo ? 'The other names here are samples. ' : ''}The leader at midnight UTC is announced on X. Money still on a table does not count.</p></div>`;
 }
 setInterval(() => { if (!document.hidden && $('#board')) loadBoard(); }, 20000);
@@ -100,8 +101,45 @@ function lobby() {
   const open = S.me.table && GAMES[S.me.table.game];
   view.innerHTML = `<div class="wrap">${S.me.bust ? bust() : ''}${open ? `<p class="notice">You have an open round. <a href="#${S.me.table.game}">Go back to ${open.name.replace(/^[BCV]/, c => c.toLowerCase())}</a> to finish it.</p>` : ''}
     <div class="lobby"><section><h2>Pick a table</h2><div class="tiles">${tiles()}</div></section><aside id="board">${board()}</aside></div>
-    <p style="margin-top:24px">Playing as <b>${esc(S.me.username)}</b>. ${window.casinoDemo ? '' : '<button class="link" id="out-btn">Sign out</button>'}</p></div>`;
+    <p style="margin-top:24px">Playing as <b>${esc(S.me.username)}</b>. <a href="#avatar">Change your avatar</a>. ${window.casinoDemo ? '' : '<button class="link" id="out-btn">Sign out</button>'}</p></div>`;
   if ($('#out-btn')) $('#out-btn').onclick = async () => { await api('logout', {}); S.me = null; show(); };
+}
+
+/* ---------- Avatar maker ---------- */
+/** Small features are shown close up, so the choices can be told apart. */
+const partIcon = (code, i) => { const svg = avatarSvg(code); return ['eyes', 'mouth', 'beard', 'glasses'].includes(PARTS[i].id) ? svg.replace('0 0 200 200', '45 50 110 110') : svg; };
+function avatarPage() {
+  let code = S.me.avatar, tab = 1;
+  view.innerHTML = `<div class="room maker"><div class="head"><a class="back" href="#lobby" aria-label="Back to the lobby">←</a><h1>Your avatar</h1></div>
+    <div class="look"><div id="look"></div><button class="btn quiet" id="mix">Surprise me</button></div>
+    <div class="tabs" role="group" aria-label="Part to change">${PARTS.map((p, i) => `<button data-tab="${i}">${p.name}</button>`).join('')}</div>
+    <div id="choices"></div><div class="dock"><div class="acts"><button class="btn go" id="save">Save</button></div></div></div>`;
+  const draw = () => {
+    const p = PARTS[tab], now = parseInt(code[tab], 36);
+    $('#look').innerHTML = avatarSvg(code, 'Your avatar');
+    for (const b of view.querySelectorAll('[data-tab]')) b.setAttribute('aria-pressed', +b.dataset.tab === tab);
+    $('#choices').innerHTML = (p.colors ?? p.options).map((o, i) => p.colors
+      ? `<button class="swatch" style="--c:${o}" data-v="${i}" aria-pressed="${i === now}" aria-label="${p.name} ${i + 1}"></button>`
+      : `<button class="pick" data-v="${i}" aria-pressed="${i === now}">${partIcon(setPart(code, tab, i), tab)}${o}</button>`).join('');
+    $('#choices').className = p.colors ? 'swatches' : 'picks';
+    $('#save').disabled = code === S.me.avatar;
+  };
+  draw();
+  view.querySelector('.maker').onclick = async e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.tab) { tab = +b.dataset.tab; draw(); b.scrollIntoView({ inline: 'center', block: 'nearest' }); }
+    else if (b.dataset.v) { code = setPart(code, tab, +b.dataset.v); draw(); $(`[data-v="${b.dataset.v}"]`).focus(); }
+    else if (b.id === 'mix') { code = randomAvatar(); draw(); }
+    else if (b.id === 'save') {
+      b.disabled = true;
+      const r = await api('avatar', { avatar: code });
+      if (r.error) { b.disabled = false; return toast(r.error); }
+      S.me.avatar = code;
+      toast('Saved. This is how you look on the leaderboard.');
+      location.hash = 'lobby';
+    }
+  };
 }
 
 /* ---------- Betting controls ---------- */
@@ -186,6 +224,7 @@ function show() {
   const id = location.hash.slice(1);
   S.game = null;
   if (!S.me) return welcome();
+  if (id === 'avatar') return avatarPage();
   if (Object.hasOwn(GAMES, id) && !S.me.bust && (!S.me.table || S.me.table.game === id)) return room(id);
   if (Object.hasOwn(GAMES, id) && S.me.table) toast('Finish your open round first.');
   lobby();

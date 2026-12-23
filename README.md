@@ -40,6 +40,7 @@ The server keeps the sign-in and renews it by itself. If X ever refuses it, the 
 - `src/engine/` has the rules of every game, with no server code. All money is whole cents.
 - `src/player.ts` is one Durable Object per username. It holds the password hash and today's money, and handles one bet at a time.
 - `src/house.ts` is a single Durable Object with the leaderboard. It closes the day and posts the winner.
+- `public/avatar.js` draws player avatars from a short code of choices, for both the app and the server. `src/picture.ts` turns the winner's into the picture that goes with the X post. Players cannot upload images.
 - `src/index.ts` is the Worker: the API, the static files in `public/`, and the scheduled run.
 
 The scheduled run fires at one minute past midnight UTC, so scores from the last seconds can arrive. It runs again every ten minutes to retry a post that X did not accept.
@@ -48,5 +49,5 @@ The scheduled run fires at one minute past midnight UTC, so scores from the last
 
 - A player with less than $1 and no open round is out until the reset.
 - Money on an unfinished round does not count towards the score, and the round is dropped at the reset.
-- Usernames and passwords survive the reset. Balances, scores and statistics do not. Only each day's winner is kept.
+- Usernames, passwords and avatars survive the reset. Balances, scores and statistics do not. Only each day's winner is kept.
 - Each internet connection can create three accounts a day (`MAX_SIGNUPS_PER_IP` in `wrangler.jsonc`). This limits, but does not fully stop, bankrupt players starting over under a new name.

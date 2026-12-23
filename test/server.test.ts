@@ -1,5 +1,6 @@
 import { createExecutionContext, createScheduledController, env, runDurableObjectAlarm, runInDurableObject, waitOnExecutionContext } from 'cloudflare:test';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { defaultAvatar, setPart, validAvatar } from '../public/avatar.js';
 import worker, { type Env } from '../src/index.ts';
 import { nameProblem } from '../src/names.ts';
 import { winnerText } from '../src/x.ts';
@@ -57,6 +58,39 @@ describe('accounts', () => {
   });
 });
 
+describe('avatars', () => {
+  it('gives everyone a face, saves changes, and shows them on the leaderboard', async () => {
+    const c = await join('Frida');
+    const first = (await call('/api/me', undefined, c)).data.me.avatar;
+    expect(first).toBe(defaultAvatar('frida'));
+    await call('/api/play', { game: 'slots', bet: 100 }, c);
+    await runDurableObjectAlarm(E.PLAYER.getByName('frida'));
+    const next = setPart(first, 8, first[8] === '4' ? 2 : 4);
+    expect((await call('/api/avatar', { avatar: next }, c)).status).toBe(200);
+    expect((await call('/api/me', undefined, c)).data.me.avatar).toBe(next);
+    expect((await call('/api/leaderboard')).data.top.find((p: any) => p.username === 'Frida').avatar).toBe(next);
+  });
+  it('accepts only real choices', async () => {
+    const c = await join('Gus');
+    for (const avatar of ['', 'zzzzzzzzzzz', '0'.repeat(10), '0'.repeat(12), null, 5, '<svg></svg>', '9'.repeat(11)]) {
+      expect(validAvatar(avatar)).toBe(false);
+      expect((await call('/api/avatar', { avatar }, c)).status).toBe(400);
+    }
+    expect((await call('/api/avatar', { avatar: '0'.repeat(11) })).status).toBe(401);
+  });
+  it('adds avatars to a leaderboard created before they existed', async () => {
+    const old = E.HOUSE.getByName('old');
+    await runInDurableObject(old, (_o, s) => {
+      s.storage.sql.exec('ALTER TABLE scores DROP COLUMN avatar');
+      s.storage.sql.exec('INSERT INTO scores VALUES (?, ?, ?, ?)', today(), 'Veteran', 600_00, 1);
+    });
+    await runInDurableObject(old, async (o: any, s) => {
+      const again = new o.constructor(s, E);
+      expect((await again.leaderboard(null)).top).toEqual([{ username: 'Veteran', balance: 600_00, avatar: defaultAvatar('Veteran') }]);
+    });
+  });
+});
+
 describe('play', () => {
   it('moves money, reaches the leaderboard, and rejects bad bets', async () => {
     const c = await join('Carol');
@@ -65,7 +99,7 @@ describe('play', () => {
     expect((await call('/api/play', { game: 'slots', bet: 1e12 }, c)).status).toBe(400);
     await runDurableObjectAlarm(E.PLAYER.getByName('carol'));
     const board = (await call('/api/leaderboard', undefined, c)).data;
-    expect(board.top).toContainEqual({ username: 'Carol', balance: r.data.me.balance });
+    expect(board.top).toContainEqual({ username: 'Carol', balance: r.data.me.balance, avatar: r.data.me.avatar });
     expect(board.rank).toBeGreaterThan(0);
   });
   it('cannot spend the same money twice in parallel', async () => {
@@ -89,7 +123,7 @@ describe('play', () => {
 describe('the daily close', () => {
   /** Stands in for X. Each refresh token works once, as on the real service. */
   function fakeX(username = 'owner') {
-    const x = { valid: 'r0', access: 'a0', n: 0, posts: [] as string[], refreshes: 0, down: 0 };
+    const x = { valid: 'r0', access: 'a0', n: 0, posts: [] as string[], refreshes: 0, down: 0, pictures: [] as Uint8Array[], pictureDown: 0, attached: [] as unknown[] };
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input: any, init: any) => {
       const path = String(input).replace('https://x.test', '');
       const auth = init.headers.authorization;
@@ -105,8 +139,15 @@ describe('the daily close', () => {
       }
       if (auth !== 'Bearer ' + x.access) return new Response('unauthorized', { status: 401 });
       if (path === '/2/users/me') return Response.json({ data: { username } });
+      if (path === '/2/media/upload') {
+        if (x.pictureDown-- > 0) return new Response('no pictures today', { status: 500 });
+        if (init.body.get('media_category') !== 'tweet_image') return new Response('bad', { status: 400 });
+        x.pictures.push(new Uint8Array(await init.body.get('media').arrayBuffer()));
+        return Response.json({ data: { id: 'm' + x.pictures.length } });
+      }
       if (x.down-- > 0) return new Response('down', { status: 503 });
       x.posts.push(JSON.parse(init.body).text);
+      x.attached.push(JSON.parse(init.body).media?.media_ids?.[0]);
       return Response.json({ data: { id: '42', text: '' } }, { status: 201 });
     });
     return x;
@@ -137,12 +178,27 @@ describe('the daily close', () => {
     expect(x.posts[0]).toContain('Champ');
     expect(x.posts[0]).toContain('Earned $11,840.50');
     expect(x.refreshes).toBe(1);
+    expect(x.attached).toEqual(['m2']);
+    expect([...x.pictures[1].slice(1, 4)]).toEqual([80, 78, 71]); // PNG
+    expect(x.pictures[1].length).toBeGreaterThan(20_000);
     const board = (await call('/api/leaderboard')).data;
     expect(board.champion).toMatchObject({ username: 'Champ', profit: 11_840_50 });
-    expect(board.top).toContainEqual({ username: 'Early', balance: 700_00 });
+    expect(board.top).toContainEqual({ username: 'Early', balance: 700_00, avatar: defaultAvatar('Early') });
     await house().report(yesterday, 'TooLate', 99_999_00, 9);
     const left = await runInDurableObject(house(), (_o, s) => s.storage.sql.exec('SELECT * FROM scores WHERE day < ?', today()).toArray());
     expect(left).toEqual([]);
+  });
+
+  it('posts text only when X keeps refusing the picture', async () => {
+    await reset();
+    const x = fakeX();
+    await connect();
+    await house().report(yesterday, 'Champ', 600_00, 1);
+    x.pictureDown = 99;
+    await cron();
+    expect(x.posts).toHaveLength(0); // one more chance for the picture
+    await cron(); await cron();
+    expect(x.attached).toEqual([undefined]);
   });
 
   it('keeps each replacement refresh token, day after day', async () => {

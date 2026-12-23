@@ -1,9 +1,11 @@
 import { DurableObject } from 'cloudflare:workers';
+import { defaultAvatar, validAvatar } from '../public/avatar.js';
 import { type Day, GameError, newDay, play, publicDay } from './engine/index.ts';
 import type { Env } from './index.ts';
 import { randomHex, secureRand, sha256, today } from './util.ts';
 
 interface Account { username: string; salt: string; hash: string }
+interface Score { username: string; avatar: string; balance: number; at: number }
 type Reply<T> = ({ ok: true } & T) | { ok: false; status: number; error: string };
 const no = (status: number, error: string) => ({ ok: false as const, status, error });
 
@@ -69,7 +71,19 @@ export class Player extends DurableObject<Env> {
 
   async me(token: string) {
     const a = await this.account(token);
-    return a && { username: a.username, ...publicDay(this.day()) };
+    return a && { username: a.username, avatar: this.avatar(a), ...publicDay(this.day()) };
+  }
+
+  private avatar(a: Account) { return this.kv.get<string>('avatar') ?? defaultAvatar(a.username); }
+
+  /** The avatar belongs to the account, so it survives the daily reset. */
+  async setAvatar(token: string, avatar: unknown): Promise<Reply<{}>> {
+    const a = await this.account(token);
+    if (!a) return no(401, 'Please sign in again.');
+    if (!validAvatar(avatar)) return no(400, 'That avatar is not valid.');
+    this.kv.put('avatar', avatar as string);
+    await this.env.HOUSE.getByName('house').setAvatar(a.username, avatar as string);
+    return { ok: true };
   }
 
   async play(token: string, req: unknown): Promise<Reply<{ json: string }>> {
@@ -85,9 +99,9 @@ export class Player extends DurableObject<Env> {
       const { day, round } = play(this.day(), req, secureRand);
       this.kv.put('day', day);
       // Money on the table is not counted until it is won back.
-      this.kv.put('score:' + day.day, { username: a.username, balance: day.balance, at: now });
+      this.kv.put('score:' + day.day, { username: a.username, avatar: this.avatar(a), balance: day.balance, at: now } satisfies Score);
       if (!(await this.ctx.storage.getAlarm())) await this.ctx.storage.setAlarm(now + 3000);
-      return { ok: true, json: JSON.stringify({ round, me: { username: a.username, ...publicDay(day) } }) };
+      return { ok: true, json: JSON.stringify({ round, me: { username: a.username, avatar: this.avatar(a), ...publicDay(day) } }) };
     } catch (e) {
       if (e instanceof GameError) return no(400, e.message);
       throw e;
@@ -96,8 +110,8 @@ export class Player extends DurableObject<Env> {
 
   /** Sends scores to the leaderboard, at most once every few seconds. A failed alarm is retried by the platform. */
   override async alarm() {
-    for (const [key, s] of [...this.kv.list<{ username: string; balance: number; at: number }>({ prefix: 'score:' })]) {
-      await this.env.HOUSE.getByName('house').report(key.slice(6), s.username, s.balance, s.at);
+    for (const [key, s] of [...this.kv.list<Score>({ prefix: 'score:' })]) {
+      await this.env.HOUSE.getByName('house').report(key.slice(6), s.username, s.balance, s.at, this.kv.get<string>('avatar') ?? s.avatar);
       // Keep it if a newer bet landed while we were reporting.
       if (this.kv.get<{ at: number }>(key)?.at === s.at) this.kv.delete(key);
       else if (!(await this.ctx.storage.getAlarm())) await this.ctx.storage.setAlarm(Date.now() + 3000);

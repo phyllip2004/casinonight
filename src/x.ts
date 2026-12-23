@@ -6,8 +6,11 @@ import type { Env } from './index.ts';
 const API = 'https://api.x.com';
 export interface Result { day: string; username: string; balance: number; players: number }
 
+export const dateText = (day: string) =>
+  new Date(day + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+
 export function winnerText({ day, username, balance, players }: Result): string {
-  const date = new Date(day + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+  const date = dateText(day);
   const profit = balance - START;
   const field = players === 1 ? '1 player' : `${players.toLocaleString('en-US')} players`;
   if (profit <= 0) return `Casino Night, ${date}: the house won.\n\n${username} came closest out of ${field}, finishing with ${money(balance)}.\n\nEveryone starts again with ${money(START)} right now.`;
@@ -44,12 +47,24 @@ export async function xUsername(env: Env, access: string): Promise<string> {
   return ((await res.json()) as { data: { username: string } }).data.username;
 }
 
+/** Uploads a PNG and returns the id that a post uses to attach it. */
+export async function uploadToX(env: Env, png: Uint8Array, access: string): Promise<string> {
+  const form = new FormData();
+  form.set('media', new Blob([png], { type: 'image/png' }), 'winner.png');
+  form.set('media_category', 'tweet_image');
+  const res = await fetch(`${env.X_API_BASE ?? API}/2/media/upload`, { method: 'POST', headers: { authorization: `Bearer ${access}` }, body: form, signal: timeout() });
+  const body = await res.text();
+  if (res.status === 401) throw new NotConnected(`X answered 401: ${body.slice(0, 300)}`);
+  if (!res.ok) throw new Error(`X refused the picture (${res.status}): ${body.slice(0, 300)}`);
+  return (JSON.parse(body) as { data: { id: string } }).data.id;
+}
+
 /** Returns the post id, or null if X says this exact post is already up. Throws on any other failure. */
-export async function postToX(env: Env, text: string, access: string): Promise<string | null> {
+export async function postToX(env: Env, text: string, access: string, media?: string): Promise<string | null> {
   const res = await fetch(`${env.X_API_BASE ?? API}/2/tweets`, {
     method: 'POST',
     headers: { authorization: `Bearer ${access}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ text }),
+    body: JSON.stringify(media ? { text, media: { media_ids: [media] } } : { text }),
     signal: timeout(),
   });
   const body = await res.text();
