@@ -48,7 +48,7 @@ const symAt = (x, y, n, k) => `<g transform="translate(${x} ${y}) scale(${k})">$
 export const SCENES = {
   blackjack: scene(pc(48, 28, -14, 'A', '♠') + pc(96, 16, 10, 'K', '♥', 1) + stack(172, 106, '#ffc93c', 3)),
   holdem: scene('<ellipse cx="100" cy="150" rx="130" ry="70" fill="#0002"/>' + pc(20, 34, -8, 'Q', '♦', 1) + pc(62, 26, 0, 'Q', '♣') + stack(148, 104, '#e23b34', 6) + stack(178, 112, '#1b2622', 3)),
-  videopoker: scene('<rect x="14" y="12" width="172" height="130" rx="14" fill="#1b2622"/><rect x="24" y="22" width="152" height="120" rx="8" fill="#2f6fd6"/>' + [['10', 32], ['J', 60], ['Q', 88], ['K', 116]].map(([r, x]) => `<g transform="translate(${x} 48) scale(.82)">${pc(0, 0, 0, r, '♥', 1)}</g>`).join('')),
+  videopoker: scene('<rect x="14" y="12" width="172" height="130" rx="14" fill="#1b2622"/><rect x="24" y="22" width="152" height="120" rx="8" fill="#2f6fd6"/>' + [['10', 28], ['J', 52], ['Q', 76], ['K', 100], ['A', 124]].map(([r, x]) => `<g transform="translate(${x} 48) scale(.82)">${pc(0, 0, 0, r, '♥', 1)}</g>`).join('')),
   craps: scene(dieAt(38, 38, -16, 5, .72) + dieAt(106, 20, 14, 6, .82)),
   roulette: scene(`<g transform="translate(0 14)">${wheelBody}</g>`),
   slots: scene('<rect x="18" y="16" width="164" height="124" rx="16" fill="#8f1712"/><rect x="28" y="30" width="144" height="70" rx="8" fill="#1b2622"/>' + [34, 80, 126].map(x => `<rect x="${x}" y="36" width="40" height="58" rx="4" fill="#fffaf0"/>`).join('') + symAt(36, 47, 'seven', .56) + symAt(82, 47, 'seven', .56) + symAt(128, 47, 'seven', .56) + '<rect x="185" y="36" width="6" height="52" rx="3" fill="#fff3d6"/><circle cx="188" cy="34" r="9" fill="#ffc93c"/>'),

@@ -106,8 +106,7 @@ export function slots(el, t) {
   const pick = () => NAMES[Math.floor(Math.random() * 6)];
   let shown = [0, 1, 2].map(() => [pick(), 'seven', pick()]);
   const strip = list => `<div class="reel"><div>${list.map(symbol).join('')}</div></div>`;
-  el.innerHTML = `<div class="felt"><div class="machine"><div class="reels">${shown.map(strip).join('')}</div></div><div id="out">${say('', 'Three in a row wins')}</div>
-    <div class="pays">${NAMES.map((n, i) => `<div>${symbol(n)}<span>Three</span><b>${PAYS[i]}x</b></div>`).join('')}<div>${symbol('cherry')}<span>Any two</span><b>2x</b></div></div></div>${t.bets('Spin')}`;
+  el.innerHTML = `<div class="felt"><div class="machine"><div class="reels">${shown.map(strip).join('')}</div></div><div id="out">${say('', 'Three in a row wins')}</div></div>${t.bets('Spin')}<div class="felt list"><div class="pays">${NAMES.map((n, i) => `<div>${symbol(n)}<span>Three</span><b>${PAYS[i]}x</b></div>`).join('')}<div>${symbol('cherry')}<span>Any two</span><b>2x</b></div></div></div>`;
   return async () => {
     const r = await t.send({ bet: t.bet() });
     if (!r) return;
@@ -155,7 +154,7 @@ export function roulette(el, t) {
   const l = layout(t);
   let angle = 0, ball = null, won = new Set();
   const spot = (key, label, cls = '', style = '') => `<button class="spot ${cls} ${won.has(key) ? 'won' : ''}" style="${style}" data-a="spot" data-k="${key}">${label}${l.tag(key)}</button>`;
-  el.innerHTML = `<div class="felt"><div class="wheelbox">${wheel()}</div><div id="out">${say('', 'Place your bets', 'Pick a chip, then tap the table')}</div><div id="tbl"></div></div><div id="bar"></div>`;
+  el.innerHTML = `<div class="felt"><div class="wheelbox">${wheel()}</div><div id="out">${say('', 'Place your bets', 'Pick a chip, then tap the table')}</div><div id="tbl"></div></div><div id="bar" class="dock"></div>`;
   const $ = s => el.querySelector(s);
   const draw = () => {
     $('#tbl').innerHTML = `<div class="rt">${spot('number:0', '0', 'zero')}${Array.from({ length: 36 }, (_, i) => i + 1).map(n => spot('number:' + n, n, 'n' + (REDS.has(n) ? ' red' : ''), `--n:${Math.ceil(n / 3)};--m:${(n - 1) % 3 + 1}`)).join('')}
