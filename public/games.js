@@ -55,7 +55,7 @@ export function holdem(el, t) {
       <div class="seat"><p>Dealer</p>${cards(r ? r.dealer : [null, null])}</div>
       ${cards(board, (c, i) => (r && i < 3 ? { ...mark(c), cls: (mark(c).cls ?? '') + ' still' } : { ...mark(c), delay: i * .08 }), 'five')}
       ${r ? result(r, text) : say('', s.hand, `Ante ${usd(s.ante)}`)}
-      <div class="seat">${cards(player, c => (r ? { ...mark(c), cls: (mark(c).cls ?? '') + ' still' } : {}))}<p>You</p></div>`
+      <div class="seat"><p>You</p>${cards(player, c => (r ? { ...mark(c), cls: (mark(c).cls ?? '') + ' still' } : {}))}</div>`
       : `${cards([9, 22, 35])}${say('', "Texas hold'em against the dealer", 'Bet an ante, see the flop, then call or fold')}`) + '</div>' +
       (s ? acts([['call', `Call ${usd(s.ante * 2)}`], ['fold', 'Fold']]) : t.bets('Deal', 3));
   };
