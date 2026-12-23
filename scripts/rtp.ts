@@ -41,7 +41,8 @@ function hold(cards: number[]): number[] {
 }
 
 const games: Record<string, (d: Day) => any> = {
-  slots: () => ({ bet: BET }),
+  slots: () => ({ bet: BET, size: 3 }),
+  slots5: () => ({ game: 'slots', bet: BET, size: 5 }),
   roulette: () => ({ bets: [{ on: 'red', amount: BET }, { on: 'number', value: 7, amount: BET }, { on: 'dozen', value: 2, amount: BET }] }),
   baccarat: () => ({ on: 'banker', bet: BET }),
   plinko: () => ({ risk: 'high', bet: BET }),

@@ -144,7 +144,7 @@ dialog::backdrop { background: #04211acc; }
 .goal { font-size: 18px; font-weight: 600; line-height: 1.35; }
 .hbody table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .hbody th { text-align: left; font-weight: 400; } .hbody thead th { font-weight: 800; }
-.hbody tr > * { padding: 7px 0; border-bottom: 1px solid #15241e26; } .hbody tr > * + * { text-align: right; padding-left: 12px; white-space: nowrap; font-weight: 800; }
+.hbody tr > * { padding: 7px 0; border-bottom: 1px solid #15241e26; } .hbody tr > * + * { text-align: right; padding-left: 9px; white-space: nowrap; font-weight: 800; }
 
 .felt.list { min-height: 0; margin-top: 16px; }
 /* On phones the bet and play buttons stay in reach while the table scrolls behind them. */
@@ -164,11 +164,33 @@ dialog::backdrop { background: #04211acc; }
 }
 
 /* Slots */
-.machine { background: var(--red); border-radius: 22px; padding: 16px; max-width: 460px; width: 100%; margin: auto; box-shadow: inset 0 -8px 0 #0003; }
-.reels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; background: var(--ink); padding: 8px; border-radius: 12px; position: relative; }
-.reels::after { content: ''; position: absolute; inset: calc(50% - 2px) 0 auto; height: 4px; background: var(--gold); opacity: .75; pointer-events: none; }
-.reel { height: 216px; overflow: hidden; border-radius: 8px; background: linear-gradient(#d9ccab, #fffaf0 28% 72%, #d9ccab); }
-.reel svg { width: 72px; height: 72px; margin: auto; padding: 5px; }
+.slots { gap: 10px; background: radial-gradient(circle at 50% 45%, #7a2a8a, #2a1650 75%); }
+.machine { --bulb: #ffc93c; position: relative; background: linear-gradient(#ff5a4f, #b3161f); border-radius: 24px; padding: 20px; max-width: 440px; width: 100%; margin: auto; box-shadow: inset 0 -8px 0 #0003, 0 0 36px #ff5a4f80; transition: box-shadow .5s; }
+.machine::before { content: ''; position: absolute; inset: 5px; border-radius: 20px; border: 8px dotted var(--bulb); animation: bulbs 1.4s ease-in-out infinite alternate; pointer-events: none; }
+.machine.won { box-shadow: inset 0 -8px 0 #0003, 0 0 60px 10px #ffc93cb0; }
+@keyframes bulbs { from { border-color: #ffc93c; } to { border-color: #fff8e2; } }
+.reels { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 5px; background: #1a0d33; padding: 6px; border-radius: 12px; position: relative; }
+.reel { overflow: hidden; border-radius: 8px; aspect-ratio: 1 / var(--n); background: linear-gradient(#cfc3e6, #fffaf0 25% 75%, #cfc3e6); }
+.cell { aspect-ratio: 1; display: grid; place-items: center; }
+.cell svg { width: 80%; }
+.show .cell:not(.hit) svg { opacity: .35; } .cell.hit svg { animation: pop .9s ease-in-out infinite alternate; filter: drop-shadow(0 0 6px #ff9d00); }
+@keyframes pop { from { transform: scale(1); } to { transform: scale(1.18); } }
+.lines { position: absolute; inset: 6px; width: calc(100% - 12px); height: calc(100% - 12px); pointer-events: none; }
+.lines path { stroke: #ff2fa8; stroke-width: .07; stroke-linecap: round; fill: none; opacity: .85; stroke-dasharray: 1; animation: trace .45s calc(var(--i) * .12s) ease-out backwards; }
+@keyframes trace { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.sizes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .sizes .spot { font: 400 17px/1 var(--sign); }
+.reward { text-align: center; font-size: 15px; } .reward b { color: var(--gold); }
+.meter { height: 12px; border-radius: 6px; background: #0006; overflow: hidden; margin: 6px 0 4px; } .meter i { display: block; height: 100%; border-radius: 6px; background: linear-gradient(90deg, #ff8ae2, #ffc93c); transition: width .6s; }
+.steps { display: flex; justify-content: space-between; font-size: 13px; font-weight: 800; } .steps span { padding: 0 7px; border-radius: 9px; } .steps .next { background: var(--gold); color: var(--ink); } .steps .got { opacity: .6; text-decoration: line-through; }
+.pay5 { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; } .pay5 td, .pay5 th { text-align: right; padding: 3px 0; font-weight: 800; } .pay5 th:first-child { text-align: left; } .pay5 svg { width: 28px; height: 28px; }
+.confetti { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 8; pointer-events: none; }
+.party { position: fixed; inset: 0; z-index: 7; display: grid; place-items: center; overflow: hidden; background: #2a1650e6; cursor: pointer; animation: fade .3s; }
+.rays { position: absolute; width: 220vmax; height: 220vmax; left: 50%; top: 50%; margin: -110vmax; background: repeating-conic-gradient(#ff5a4f 0 18deg, #7a2a8a 18deg 36deg); opacity: .55; animation: turn 30s linear infinite; }
+.grand .rays { background: repeating-conic-gradient(#ffc93c 0 18deg, #e8752a 18deg 36deg); opacity: .8; }
+.glow { position: absolute; inset: 0; background: radial-gradient(circle at 50% 50%, #2a1650 12%, #2a165000 62%); }
+.big { position: relative; z-index: 9; display: grid; justify-items: center; text-align: center; gap: 6px; padding: 16px; font-weight: 700; font-size: 17px; animation: zoom .55s cubic-bezier(.2, 1.6, .4, 1); }
+.big b { font: 400 clamp(34px, 11vw, 80px)/1 var(--sign); color: #fff; text-shadow: 0 4px 0 #b3161f, 0 8px 18px #0008; } .big strong { font: 400 clamp(52px, 18vw, 130px)/1 var(--sign); color: var(--gold); text-shadow: 0 5px 0 #8a5a08, 0 10px 24px #0009; font-variant-numeric: tabular-nums; }
+@keyframes turn { to { transform: rotate(360deg); } } @keyframes zoom { from { transform: scale(.3); opacity: 0; } } @keyframes fade { from { opacity: 0; } }
 .pays { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 4px 16px; font-size: 15px; }
 .pays div { display: flex; align-items: center; gap: 8px; justify-content: space-between; font-variant-numeric: tabular-nums; }
 .pays .hit { background: var(--gold); color: var(--ink); border-radius: 6px; padding: 0 6px; }
@@ -211,6 +233,7 @@ dialog::backdrop { background: #04211acc; }
 footer { background: var(--night); padding: 18px 16px; font-size: 14px; } footer p { max-width: 1208px; margin: auto; }
 
 @media (max-width: 480px) { .bar { gap: 14px; } .brand { font-size: 0; } .brand::before { content: 'CN'; font-size: 21px; } }
+@media (max-width: 759px) { .machine { padding: 17px; max-width: min(100%, 42dvh); } }
 @media (min-width: 760px) {
   .poster > div { grid-template: 'words join' auto 'art join' auto / minmax(0, 1fr) minmax(0, 400px); gap: 8px 40px; padding-bottom: 36px; }
   .poster .words { grid-area: words; } .poster .join { grid-area: join; } .poster .art { grid-area: art; margin: 0; max-width: 480px; }

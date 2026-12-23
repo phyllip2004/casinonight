@@ -3,6 +3,8 @@
    t.commit()     show the new balance once the result has been revealed
    t.bets(label)  the shared chip and amount controls */
 import { REDS, card, die, symbol, wheel, wheelAngle } from './art.js';
+import { REWARDS, SLOT_NAMES, SLOT_PAYS } from './pays.js';
+import { burst, celebrate, countUp } from './fx.js';
 
 export const usd = c => '$' + (c / 100).toLocaleString('en-US', { minimumFractionDigits: c % 100 ? 2 : 0, maximumFractionDigits: 2 });
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -101,28 +103,70 @@ export function videopoker(el, t) {
   };
 }
 
+let size = 3; // the machine last played, kept while the app is open
+
+function rewardBar(spins) {
+  const i = REWARDS.findIndex(([at]) => at > spins), [at, amount] = REWARDS[i] ?? [], from = i > 0 ? REWARDS[i - 1][0] : 0;
+  const text = !at ? 'All daily rewards collected. More after the reset.' : at === 1 ? `Your first spin today pays a <b>${usd(amount)} bonus</b>`
+    : `<b>${usd(amount)} reward</b> in ${at - spins} ${at - spins === 1 ? 'spin' : 'spins'}`;
+  return `<div class="reward ${at === 1 ? 'first' : ''}"><p>${text}</p><div class="meter"><i style="width:${at ? Math.max(4, (spins - from) / (at - from) * 100) : 100}%"></i></div>
+    <div class="steps">${REWARDS.map(([n, a]) => `<span class="${n <= spins ? 'got' : n === at ? 'next' : ''}">${usd(a)}</span>`).join('')}</div></div>`;
+}
+
 export function slots(el, t) {
-  const NAMES = ['diamond', 'seven', 'bell', 'bar', 'lemon', 'cherry'], PAYS = [1000, 100, 40, 15, 8, 5];
-  const pick = () => NAMES[Math.floor(Math.random() * 6)];
-  let shown = [0, 1, 2].map(() => [pick(), 'seven', pick()]);
-  const strip = list => `<div class="reel"><div>${list.map(symbol).join('')}</div></div>`;
-  el.innerHTML = `<div class="felt"><div class="machine"><div class="reels">${shown.map(strip).join('')}</div></div><div id="out">${say('', 'Three in a row wins')}</div></div>${t.bets('Spin')}<div class="felt list"><div class="pays">${NAMES.map((n, i) => `<div>${symbol(n)}<span>Three</span><b>${PAYS[i]}x</b></div>`).join('')}<div>${symbol('cherry')}<span>Any two</span><b>2x</b></div></div></div>`;
-  return async () => {
-    const r = await t.send({ bet: t.bet() });
+  const pick = () => SLOT_NAMES[Math.floor(Math.random() * 8)];
+  const column = (grid, c) => Array.from({ length: size }, (_, r) => grid[r * size + c]);
+  const cells = list => list.map(s => `<div class="cell">${symbol(s)}</div>`).join('');
+  let shown;
+  const pays = () => (size === 3
+    ? `<div class="pays">${SLOT_NAMES.map((n, i) => `<div>${symbol(n)}<span>Three</span><b>${SLOT_PAYS[3][i][0]}x</b></div>`).join('')}</div>`
+    : `<table class="pay5"><thead><tr><th scope="col">In a row</th><th scope="col">3</th><th scope="col">4</th><th scope="col">5</th></tr></thead><tbody>${SLOT_NAMES.map((n, i) => `<tr><th scope="row">${symbol(n)}</th>${SLOT_PAYS[5][i].map(p => `<td>${p.toLocaleString('en-US')}x</td>`).join('')}</tr>`).join('')}</tbody></table>`);
+  const draw = () => {
+    shown = Array.from({ length: size * size }, pick);
+    el.innerHTML = `<div class="felt slots"><div id="reward">${rewardBar(t.me().spins ?? 0)}</div>
+      <div class="sizes" role="group" aria-label="Machine">${[3, 5].map(n => `<button class="spot ${n === size ? 'on' : ''}" aria-pressed="${n === size}" data-a="size" data-n="${n}">${n} x ${n}</button>`).join('')}</div>
+      <div class="machine" data-top><div class="reels" style="--n:${size}">${Array.from({ length: size }, (_, c) => `<div class="reel"><div>${cells(column(shown, c))}</div></div>`).join('')}<svg class="lines" viewBox="0 0 ${size} ${size}" aria-hidden="true"></svg></div></div>
+      <div id="out">${say('', 'Match 3 in any line', 'Rows, columns and both diagonals count')}</div></div>${t.bets('Spin')}<div class="felt list">${pays()}</div>`;
+  };
+  draw();
+  return async (a, b) => {
+    if (a === 'size') { size = +b.dataset.n; draw(); el.querySelector(`[data-n="${size}"]`).focus({ preventScroll: true }); return; }
+    const bet = t.bet(), r = await t.send({ bet, size });
     if (!r) return;
-    const out = el.querySelector('#out');
-    out.innerHTML = say('', 'Good luck');
-    const next = r.round.line.map(s => [pick(), s, pick()]);
-    await Promise.all([...el.querySelectorAll('.reel')].map(async (reel, i) => {
-      const spin = Array.from({ length: 14 + i * 7 }, pick);
-      const list = [...next[i], ...spin, ...shown[i]];
-      reel.innerHTML = `<div>${list.map(symbol).join('')}</div>`;
-      const end = 'translateY(0)', start = `translateY(-${(list.length - 3) * 72}px)`;
-      if (!calm.matches) await reel.firstChild.animate([{ transform: start }, { transform: end }], { duration: 1000 + i * 450, easing: 'cubic-bezier(.2,.6,.2,1.03)' }).finished;
-      reel.innerHTML = `<div>${next[i].map(symbol).join('')}</div>`;
+    const { grid, wins, mult, won, reward, spins } = r.round, $ = s => el.querySelector(s), machine = $('.machine');
+    const sizes = [...el.querySelectorAll('.sizes button')];
+    sizes.forEach(x => (x.disabled = true));
+    $('.lines').innerHTML = '';
+    machine.className = 'machine spin';
+    $('#out').innerHTML = say('', 'Good luck');
+    await Promise.all([...el.querySelectorAll('.reel')].map(async (reel, c) => {
+      const list = [...column(grid, c), ...Array.from({ length: 12 + c * 5 }, pick), ...column(shown, c)];
+      reel.innerHTML = `<div>${cells(list)}</div>`;
+      if (!calm.matches) await reel.firstChild.animate([{ transform: `translateY(${-(list.length - size) / list.length * 100}%)` }, { transform: 'none' }],
+        { duration: 750 + c * (size === 3 ? 380 : 230), easing: 'cubic-bezier(.2,.6,.2,1.04)' }).finished;
+      reel.innerHTML = `<div>${cells(column(grid, c))}</div>`;
     }));
-    shown = next;
-    out.innerHTML = result(r.round, r.round.mult ? `Pays ${r.round.mult}x` : '');
+    shown = grid;
+    // Only a real gain is celebrated. Getting the bet back, or part of a loss, is not dressed up as a win.
+    const gain = won - bet, hot = new Set(wins.flatMap(w => w.cells));
+    machine.className = `machine ${gain > 0 ? 'won' : ''} ${hot.size ? 'show' : ''}`;
+    el.querySelectorAll('.reel').forEach((reel, c) => reel.querySelectorAll('.cell').forEach((x, row) => x.classList.toggle('hit', hot.has(row * size + c))));
+    const mid = i => `${i % size + .5} ${Math.floor(i / size) + .5}`;
+    $('.lines').innerHTML = wins.map((w, i) => `<path pathLength="1" style="--i:${i}" d="M${mid(w.cells[0])}L${mid(w.cells.at(-1))}"/>`).join('');
+    $('#out').innerHTML = result({ net: gain }, wins.length ? `${wins.length === 1 ? '1 line pays' : wins.length + ' lines pay'} ${mult.toLocaleString('en-US')}x` : '');
+    if (gain > 0) {
+      const m = machine.getBoundingClientRect();
+      countUp($('#out b'), gain, c => 'You win ' + usd(c), 700);
+      burst(m.left + m.width / 2, m.top + m.height / 2, Math.min(70, 14 + mult * 4));
+      if (mult >= 10) { await wait(700); await celebrate({ title: mult >= 100 ? 'Jackpot' : mult >= 30 ? 'Huge win' : 'Big win', amount: won, format: usd, note: `${mult.toLocaleString('en-US')}x your bet`, grand: mult >= 30 }); }
+    }
+    if (reward) {
+      if (gain > 0 || spins === 1) await wait(500);
+      await celebrate({ title: spins === 1 ? 'Daily bonus' : 'Daily reward', amount: reward, format: usd, note: spins === 1 ? 'Everyone gets this on their first spin of the day' : `For ${spins} spins today`, grand: spins === 1 });
+    }
+    if (!el.isConnected || !$('#reward')) return;
+    $('#reward').innerHTML = rewardBar(spins);
+    sizes.forEach(x => (x.disabled = false));
     t.commit();
   };
 }
@@ -296,7 +340,7 @@ export const GAMES = {
   videopoker: { name: 'Video poker', blurb: 'Jacks or better', color: '#ffc93c', dark: true, play: videopoker },
   craps: { name: 'Craps', blurb: 'Roll the dice', color: '#0a3f7a', play: craps },
   roulette: { name: 'Roulette', blurb: 'Single zero wheel', color: '#f1dfb4', dark: true, play: roulette },
-  slots: { name: 'Slots', blurb: 'Up to 1,000x your bet', color: '#e8752a', play: slots },
+  slots: { name: 'Slots', blurb: '$100 bonus on your first spin', color: '#e8752a', play: slots },
   baccarat: { name: 'Baccarat', blurb: 'Closest to nine', color: '#6d1a36', play: baccarat },
   plinko: { name: 'Plinko', blurb: 'Up to 170x your bet', color: '#1b2622', play: plinko },
 };

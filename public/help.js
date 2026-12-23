@@ -71,10 +71,22 @@ export const HELP = {
     more: ['When the ball lands on 0, only a bet on 0 itself wins.'],
   },
   slots: {
-    goal: 'Line up three matching symbols.',
-    steps: ['Choose a bet and press Spin.', 'Only the middle row counts, marked by the gold line.', 'Three of the same symbol wins. So do two cherries, in any two places.'],
-    pays: { head: ['Middle row', 'Returns'], rows: [['Three diamonds', '1,000x'], ['Three sevens', '100x'], ['Three bells', '40x'], ['Three bars', '15x'], ['Three lemons', '8x'], ['Three cherries', '5x'], ['Any two cherries', '2x']] },
-    more: ['These amounts include your bet, so 2x on a $10 bet returns $20.', 'Over the long run the machine returns 96.4% of the money bet.'],
+    goal: 'Line up three or more matching symbols.',
+    steps: [
+      'Pick a machine: <b>3 x 3</b> for quick spins, or <b>5 x 5</b> for more lines and more frequent wins.',
+      'Choose a bet and press Spin. One bet covers every line.',
+      'Every row, every column and both corner-to-corner diagonals count. Three or more of the same symbol next to each other on a line wins.',
+      'If several lines win at once, their payouts are added together.',
+    ],
+    pays: { head: ['Symbol', '3x3', '5x5: 3', '4', '5'], rows: [
+      ['Diamond', '300x', '8x', '60x', '1,000x'], ['Crown', '100x', '3x', '20x', '200x'], ['Seven', '50x', '2x', '6x', '50x'], ['Bell', '20x', '1x', '5x', '30x'],
+      ['Clover', '10x', '1x', '3x', '15x'], ['Bar', '5x', '1x', '3x', '15x'], ['Lemon', '2x', '1x', '2x', '8x'], ['Cherry', '1x', '1x', '2x', '8x']] },
+    more: [
+      '<b>Daily rewards:</b> your first spin each day pays a $100 bonus. After that you get $5 at 10 spins, $10 at 25, $15 at 50 and $20 at 100.',
+      'The rewards are the same for everyone and for any bet, and count spins on both machines together. They are extra, and do not change the odds of the reels.',
+      'Line payouts include your bet, so 1x is your money back.',
+      'Over the long run the reels return 96.4% of the money bet on 3 x 3 and 97.5% on 5 x 5, so without the rewards you lose a little on average.',
+    ],
   },
   baccarat: {
     goal: 'Pick the hand that ends up closest to nine.',

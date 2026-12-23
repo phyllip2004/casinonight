@@ -38,5 +38,5 @@ export function publicTable(t: any) {
 }
 
 export function publicDay(d: Day) {
-  return { day: d.day, balance: d.balance, rounds: d.rounds, biggestWin: d.biggestWin, bust: isBust(d), table: publicTable(d.table) };
+  return { day: d.day, balance: d.balance, rounds: d.rounds, biggestWin: d.biggestWin, spins: d.spins ?? 0, bust: isBust(d), table: publicTable(d.table) };
 }

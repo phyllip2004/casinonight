@@ -39,6 +39,7 @@ The server keeps the sign-in and renews it by itself. If X ever refuses it, the 
 
 - `src/engine/` has the rules of every game, with no server code. All money is whole cents.
 - `src/player.ts` is one Durable Object per username. It holds the password hash and today's money, and handles one bet at a time.
+- `src/engine/instant.ts` also holds the daily slot rewards: fixed amounts, once a day, the same for everyone. Wins in `public/fx.js` never flash quickly, and respect the reduced motion setting.
 - `src/house.ts` is a single Durable Object with the leaderboard. It closes the day and posts the winner.
 - `src/floor.ts` is one Durable Object per game with its shared tables: who sits where (up to five) and the chat, over WebSockets. It never handles bets. Chat is filtered, limited in speed, and forgotten once a table has been empty for a while or the day ends. Players can mute each other in the app.
 - `public/avatar.js` draws player avatars from a short code of choices, for both the app and the server. `src/picture.ts` turns the winner's into the picture that goes with the X post. Players cannot upload images.

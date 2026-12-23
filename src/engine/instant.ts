@@ -1,26 +1,57 @@
 /** Games decided in a single step. */
 import { type Day, GameError, type Rand, type Round, deal, rank, settle, stake } from './core.ts';
 
-/* ---------- Slots: three reels, one line, 96.4% return ---------- */
-export const SYMBOLS = ['diamond', 'seven', 'bell', 'bar', 'lemon', 'cherry'] as const;
-export const REEL = [1, 2, 3, 4, 5, 5]; // stops per symbol, 20 in all
-export const SLOT_PAYS = [1000, 100, 40, 15, 8, 5]; // three of a kind
-export const TWO_CHERRIES = 2;
+/* ---------- Slots: 3 by 3 and 5 by 5, any row, column or long diagonal ---------- */
+export const SYMBOLS = ['diamond', 'crown', 'seven', 'bell', 'clover', 'bar', 'lemon', 'cherry'] as const;
+interface Machine { weights: number[]; pays: number[][] }
+/** `weights` are the chances of each symbol in any one place. `pays` are times the whole bet, for 3, 4 and 5 in a row. */
+export const SLOTS: Record<3 | 5, Machine> = {
+  3: { weights: [1, 2, 3, 4, 5, 6, 9, 14], pays: [[300], [100], [50], [20], [10], [5], [2], [1]] }, // returns 96.4%
+  5: { weights: [2, 3, 4, 5, 6, 6, 7, 7], pays: [[8, 60, 1000], [3, 20, 200], [2, 6, 50], [1, 5, 30], [1, 3, 15], [1, 3, 15], [1, 2, 8], [1, 2, 8]] }, // returns 97.5%
+};
 
-export function slotMultiplier(line: number[]): number {
-  if (line[0] === line[1] && line[1] === line[2]) return SLOT_PAYS[line[0]];
-  return line.filter(s => s === 5).length === 2 ? TWO_CHERRIES : 0;
+/** The places on each line, counted row by row from the top left. */
+export const slotLines = (n: number) => {
+  const to = Array.from({ length: n }, (_, i) => i);
+  return [...to.map(r => to.map(c => r * n + c)), ...to.map(c => to.map(r => r * n + c)), to.map(i => i * n + i), to.map(i => i * n + n - 1 - i)];
+};
+
+export interface SlotWin { cells: number[]; symbol: string; pays: number }
+export function slotWins(n: 3 | 5, grid: number[]): SlotWin[] {
+  const wins: SlotWin[] = [];
+  for (const line of slotLines(n)) {
+    // At most one run of three or more fits on a line.
+    for (let from = 0, to; from + 2 < n; from = to) {
+      for (to = from + 1; to < n && grid[line[to]] === grid[line[from]];) to++;
+      if (to - from >= 3) wins.push({ cells: line.slice(from, to), symbol: SYMBOLS[grid[line[from]]], pays: SLOTS[n].pays[grid[line[from]]][to - from - 3] });
+    }
+  }
+  return wins;
 }
 
+/**
+ * The daily rewards: a big one on the first spin, then small ones that grow. They are fixed amounts, the same for
+ * every player and for any bet, and are shared by both machines, so each can be collected once a day.
+ */
+export const REWARDS = [{ spin: 1, amount: 100_00 }, { spin: 10, amount: 5_00 }, { spin: 25, amount: 10_00 }, { spin: 50, amount: 15_00 }, { spin: 100, amount: 20_00 }];
+
 export function slots(d: Day, req: any, rand: Rand): Round {
+  const size = req.size ?? 3;
+  if (size !== 3 && size !== 5) throw new GameError('Choose the 3x3 or the 5x5 machine.');
   const bet = stake(d, req.bet);
-  const line = [0, 0, 0].map(() => {
-    let n = rand(20), s = 0;
-    while (n >= REEL[s]) n -= REEL[s++];
+  const { weights } = SLOTS[size as 3 | 5], total = weights.reduce((a, b) => a + b);
+  const grid = Array.from({ length: size * size }, () => {
+    let n = rand(total), s = 0;
+    while (n >= weights[s]) n -= weights[s++];
     return s;
   });
-  const mult = slotMultiplier(line);
-  return settle(d, 'slots', bet, bet * mult, { line: line.map(s => SYMBOLS[s]), mult });
+  const wins = slotWins(size, grid);
+  const mult = wins.reduce((t, w) => t + w.pays, 0);
+  d.spins = (d.spins ?? 0) + 1;
+  const reward = REWARDS.find(r => r.spin === d.spins)?.amount ?? 0;
+  const names = grid.map(s => SYMBOLS[s]);
+  // `line` is what apps opened before the bigger machines existed expect.
+  return settle(d, 'slots', bet, bet * mult + reward, { size, grid: names, wins, mult, won: bet * mult, reward, spins: d.spins, line: names.slice(3, 6) });
 }
 
 /* ---------- Roulette: single zero ---------- */

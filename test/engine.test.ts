@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { newDay, play, publicDay, type Day } from '../src/engine/index.ts';
-import { PLINKO, REEL, coup, slotMultiplier } from '../src/engine/instant.ts';
+import { PLINKO, REWARDS, SLOTS, coup, slotLines, slotWins } from '../src/engine/instant.ts';
 import { ONE_ROLL, bjTotal } from '../src/engine/tables.ts';
 import { HANDS, best, eval5 } from '../src/engine/poker.ts';
 
@@ -36,10 +36,42 @@ describe('betting', () => {
 });
 
 describe('exact returns', () => {
-  it('slots return 96.4%', () => {
-    let total = 0;
-    REEL.forEach((a, i) => REEL.forEach((b, j) => REEL.forEach((c, k) => { total += a * b * c * slotMultiplier([i, j, k]); })));
-    expect(total / 8000).toBeCloseTo(0.964375, 9);
+  it('slots return 96.4% on 3x3 and 97.5% on 5x5', () => {
+    // Every line has the same odds, so work out one exactly and multiply. The other places hold symbols that never match.
+    for (const [n, rtp] of [[3, .9637], [5, .9750]] as const) {
+      const { weights } = SLOTS[n], total = weights.reduce((a, b) => a + b);
+      let line = 0;
+      const walk = (cells: number[], chance: number) => {
+        if (cells.length < n) return weights.forEach((w, s) => walk([...cells, s], chance * w / total));
+        const grid = Array.from({ length: n * n }, (_, i) => cells[i] ?? -i);
+        line += chance * slotWins(n, grid).reduce((t, w) => t + w.pays, 0);
+      };
+      walk([], 1);
+      expect(line * slotLines(n).length, `${n}x${n}`).toBeCloseTo(rtp, 3);
+    }
+  });
+  it('slots pay every line, and only runs of neighbours', () => {
+    expect(slotLines(3)).toHaveLength(8);
+    expect(slotLines(5)).toHaveLength(12);
+    expect(slotWins(3, Array(9).fill(7))).toHaveLength(8);
+    expect(slotWins(5, [7, 7, 7, 7, 6, ...Array.from({ length: 20 }, (_, i) => -i - 1)])).toMatchObject([{ cells: [0, 1, 2, 3], symbol: 'cherry', pays: 2 }]);
+    expect(slotWins(5, [7, 7, 6, 7, 7, ...Array.from({ length: 20 }, (_, i) => -i - 1)])).toEqual([]);
+  });
+  it('gives the daily slot rewards once each, whatever the bet or machine', () => {
+    let d = newDay('d'), v = 0;
+    const got: [number, number][] = [];
+    const never = () => [0, 3, 6, 12][v++ % 4]; // no luck needed: only the reward is looked at
+    for (let i = 1; i <= 130; i++) {
+      d.balance = 500_00;
+      const r = play(d, { game: 'slots', bet: i % 2 ? 1_00 : 50_00, size: i % 3 ? 3 : 5 }, never);
+      d = r.day;
+      const { reward, won, staked, net } = r.round as any;
+      expect(net).toBe(won + reward - staked);
+      if (reward) got.push([i, reward]);
+    }
+    expect(got).toEqual(REWARDS.map(r => [r.spin, r.amount]));
+    expect(newDay('e').spins).toBeUndefined();
+    expect(() => play(newDay('d'), { game: 'slots', bet: 100, size: 4 }, zero)).toThrow(/3x3/);
   });
   it('plinko returns about 99%', () => {
     const ways = [1, 12, 66, 220, 495, 792, 924, 792, 495, 220, 66, 12, 1];

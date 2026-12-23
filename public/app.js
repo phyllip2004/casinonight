@@ -178,7 +178,7 @@ const table = {
     S.me = { ...r.me, balance: r.round ? S.me.balance - r.round.staked * (S.me.table ? 0 : 1) : r.me.balance };
     if (S.me.balance < 0) S.me.balance = r.me.balance;
     top();
-    if (S.party) setTimeout(reveal, 50);
+    if (S.party || S.game === 'slots') setTimeout(reveal, 50);
     return r;
   },
   commit() {
@@ -194,9 +194,9 @@ const table = {
 };
 /** The seats take up room on a phone, so a round scrolls them away if its cards would end up behind the buttons. */
 function reveal() {
-  const felt = $('#game .felt')?.getBoundingClientRect(), dock = $('#game > .controls, #game > .dock')?.getBoundingClientRect();
+  const felt = $('#game .felt')?.getBoundingClientRect(), from = $('#game [data-top]')?.getBoundingClientRect() ?? felt, dock = $('#game > .controls, #game > .dock')?.getBoundingClientRect();
   if (!felt || !dock || ['roulette', 'craps', 'plinko'].includes(S.game)) return; // these scroll to their own wheel, dice or ball
-  const by = Math.min(felt.bottom - dock.top + 8, felt.top - 68);
+  const by = Math.min(felt.bottom - dock.top + 8, from.top - 68);
   if (by > 0) scrollBy({ top: by, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 }
 function setBet(v) {
