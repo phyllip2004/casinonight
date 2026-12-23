@@ -20,7 +20,7 @@
     // Accounts used to test the live server. They can play but are never ranked.
     "TEST_ACCOUNTS": "TestPlayer,TestPlayer2,TestPlayer3,TestPlayer4",
     // Sends one test post to X with this player's avatar. Each label before the colon is used once.
-    "TEST_POST": "avatar-2:blah123456"
+    "TEST_POST": "avatar-3:blah123456"
   },
   "observability": { "enabled": true }
   // Secrets: X_CLIENT_ID, X_CLIENT_SECRET, X_USERNAME. See the README.

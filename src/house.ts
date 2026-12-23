@@ -4,7 +4,7 @@ import { START } from './engine/index.ts';
 import type { Env } from './index.ts';
 import { winnerPicture } from './picture.ts';
 import { today } from './util.ts';
-import { NotConnected, type XTokens, postToX, testText, uploadToX, winnerText, xTokens } from './x.ts';
+import { NotConnected, type XTokens, noPictures, postToX, testText, uploadToX, winnerText, xTokens } from './x.ts';
 
 type WinnerRow = { day: string; username: string; balance: number; players: number; status: string; tries: number; avatar: string | null };
 type Ranked = { username: string; balance: number; avatar: string | null };
@@ -39,6 +39,8 @@ export class House extends DurableObject<Env> {
 
   async saveX(tokens: XTokens) { this.ctx.storage.kv.put('x', tokens); }
   async xConnected() { return !!this.ctx.storage.kv.get('x'); }
+  /** False when X is connected but is known not to have allowed pictures. */
+  async xPictures() { const x = this.ctx.storage.kv.get<XTokens>('x'); return !x || !noPictures(x); }
 
   /** A working access token. The replacement refresh token is saved before anything else can fail. */
   private async xAccess(renew = false): Promise<string> {
@@ -119,8 +121,8 @@ export class House extends DurableObject<Env> {
     try {
       const day = today();
       const row = this.sql.exec<Ranked>('SELECT username, balance, avatar FROM scores WHERE day = ? AND lower(username) = lower(?)', day, username).toArray()[0];
-      if (!row || !(await this.xConnected())) {
-        console.log({ message: 'Test post is waiting', label, ranked: !!row });
+      if (!row || !(await this.xConnected()) || !(await this.xPictures())) {
+        console.log({ message: 'Test post is waiting', label, ranked: !!row, connected: await this.xConnected(), pictures: await this.xPictures() });
         return;
       }
       // Marked first, so that no failure can ever send it twice.

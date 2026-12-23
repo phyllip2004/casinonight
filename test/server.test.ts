@@ -123,7 +123,7 @@ describe('play', () => {
 describe('the daily close', () => {
   /** Stands in for X. Each refresh token works once, as on the real service. */
   function fakeX(username = 'owner') {
-    const x = { valid: 'r0', access: 'a0', n: 0, posts: [] as string[], refreshes: 0, down: 0, pictures: [] as Uint8Array[], pictureDown: 0, attached: [] as unknown[], scope: 'tweet.read users.read tweet.write media.write offline.access', steps: [] as string[] };
+    const x = { valid: 'r0', access: 'a0', n: 0, posts: [] as string[], refreshes: 0, down: 0, pictures: [] as Uint8Array[], pictureDown: 0, attached: [] as unknown[], scope: 'offline.access tweet.write media users.read tweet.read', steps: [] as string[] };
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input: any, init: any) => {
       const path = String(input).replace('https://x.test', '');
       const auth = init.headers.authorization;
@@ -225,6 +225,7 @@ describe('the daily close', () => {
     await reset();
     fakeX().scope = 'tweet.read users.read tweet.write offline.access';
     expect(await (await connect()).done.text()).toContain('Connected without pictures');
+    expect(await (await get('/connect-x')).text()).toContain('Connected without pictures');
     expect(await house().xConnected()).toBe(true);
   });
 

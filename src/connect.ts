@@ -49,6 +49,7 @@ export async function connectX(req: Request, env: Env, url: URL): Promise<Respon
     }
   }
 
+  if (!(await house.xPictures())) return page('Connected without pictures', 'X did not allow pictures, so posts will be text only. Connect again to allow them.', 'Connect again');
   return (await house.xConnected())
     ? page('X is connected', 'The winner is posted just after midnight UTC every day.', 'Connect again')
     : page('Connect X', 'Sign in to X as the account that should announce the daily winner.', 'Connect X');

@@ -23,7 +23,8 @@ export const testText = ({ username, balance }: { username: string; balance: num
 export const SCOPES = 'tweet.read users.read tweet.write media.write offline.access';
 /** `scope` lists what X granted, which can be less than was asked for. Sign-ins saved by older versions lack it. */
 export interface XTokens { access: string; refresh: string; expires: number; scope?: string }
-export const noPictures = (t: XTokens) => t.scope !== undefined && !t.scope.split(' ').includes('media.write');
+// X takes the request as media.write but reports it as plain "media".
+export const noPictures = (t: XTokens) => t.scope !== undefined && !/(^| )media(\.write)?( |$)/.test(t.scope);
 
 /** X refused the saved sign-in, so the account has to be connected again. */
 export class NotConnected extends Error {}
