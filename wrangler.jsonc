@@ -16,8 +16,8 @@
   // the rest only retry a post that X did not accept.
   "triggers": { "crons": ["1-59/10 * * * *"] },
   "vars": {
-    // New accounts allowed per IP address per day. Stops bankrupt players simply signing up again.
-    "MAX_SIGNUPS_PER_IP": "3",
+    // New accounts allowed per IP address per day. Enough for a household or a party, but stops endless fresh starts.
+    "MAX_SIGNUPS_PER_IP": "20",
     // Accounts used to test the live server. They can play but are never ranked.
     "TEST_ACCOUNTS": "TestPlayer,TestPlayer2,TestPlayer3,TestPlayer4,TestPlayer5"
   },

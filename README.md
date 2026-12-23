@@ -51,4 +51,4 @@ The scheduled run fires at one minute past midnight UTC, so scores from the last
 - A player with less than $1 and no open round is out until the reset.
 - Money on an unfinished round does not count towards the score, and the round is dropped at the reset.
 - Usernames, passwords and avatars survive the reset. Balances, scores and statistics do not. Only each day's winner is kept.
-- Each internet connection can create three accounts a day (`MAX_SIGNUPS_PER_IP` in `wrangler.jsonc`). This limits, but does not fully stop, bankrupt players starting over under a new name.
+- Each internet connection can create 20 accounts a day (`MAX_SIGNUPS_PER_IP` in `wrangler.jsonc`). This limits, but does not fully stop, bankrupt players starting over under a new name.
