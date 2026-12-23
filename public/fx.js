@@ -48,10 +48,10 @@ export function burst(x, y, amount, host = document.body) {
 }
 
 /** Takes over the screen for a big moment. Resolves when it is over or tapped away. */
-export function celebrate({ title, amount, format, note = '', grand = false }) {
+export function celebrate({ title, amount, format, note = '', grand = false, theme = 'classic' }) {
   return new Promise(done => {
     const el = document.createElement('div');
-    el.className = 'party' + (grand ? ' grand' : '');
+    el.className = `party ${theme}` + (grand ? ' grand' : '');
     el.setAttribute('role', 'status');
     el.innerHTML = '<div class="rays"></div><div class="glow"></div><div class="big"><b></b><strong></strong><span></span></div>';
     el.querySelector('b').textContent = title;

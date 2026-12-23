@@ -74,11 +74,12 @@ export const HELP = {
     goal: 'Line up three or more matching symbols.',
     steps: [
       'Pick a machine: <b>3 x 3</b> for quick spins, or <b>5 x 5</b> for more lines and more frequent wins.',
+      'Pick a theme if you like: Classic, Underwater, Western or Zombie. It changes the pictures and colours, never the odds. The table under the machine shows what each picture pays.',
       'Choose a bet and press Spin. One bet covers every line.',
       'Every row, every column and both corner-to-corner diagonals count. Three or more of the same symbol next to each other on a line wins.',
       'If several lines win at once, their payouts are added together.',
     ],
-    pays: { head: ['Symbol', '3x3', '5x5: 3', '4', '5'], rows: [
+    pays: { head: ['Classic symbol', '3x3', '5x5: 3', '4', '5'], rows: [
       ['Diamond', '300x', '8x', '60x', '1,000x'], ['Crown', '100x', '3x', '20x', '200x'], ['Seven', '50x', '2x', '6x', '50x'], ['Bell', '20x', '1x', '5x', '30x'],
       ['Clover', '10x', '1x', '3x', '15x'], ['Bar', '5x', '1x', '3x', '15x'], ['Lemon', '2x', '1x', '2x', '8x'], ['Cherry', '1x', '1x', '2x', '8x']] },
     more: [
