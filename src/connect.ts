@@ -1,7 +1,7 @@
 /** The page where the owner connects the X account that announces winners. */
 import type { Env } from './index.ts';
 import { randomHex } from './util.ts';
-import { SCOPES, xTokens, xUsername } from './x.ts';
+import { SCOPES, noPictures, xTokens, xUsername } from './x.ts';
 
 const page = (title: string, text: string, button = '', status = 200, headers: Record<string, string> = {}) =>
   new Response(`<!DOCTYPE html><html lang="en"><meta charset="utf-8"><title>Connect X</title><meta name="viewport" content="width=device-width">
@@ -41,6 +41,7 @@ export async function connectX(req: Request, env: Env, url: URL): Promise<Respon
         return page('Wrong X account', 'Switch to the account that should announce the winners, then try again.', 'Try again', 403, clear);
       }
       await house.saveX(tokens);
+      if (noPictures(tokens)) return page('Connected without pictures', `X only gave these permissions: ${tokens.scope!.replace(/[^a-z. ]/g, '')}. Posts will be text only. In the X developer portal, set the app to read and write, then connect again.`, 'Connect again', 200, clear);
       return page('X is connected', 'The winner will be posted just after midnight UTC every day. You can close this page.', '', 200, clear);
     } catch (e) {
       console.error({ message: 'Connecting X failed', error: String(e) });

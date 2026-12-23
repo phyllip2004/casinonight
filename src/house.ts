@@ -41,13 +41,14 @@ export class House extends DurableObject<Env> {
   async xConnected() { return !!this.ctx.storage.kv.get('x'); }
 
   /** A working access token. The replacement refresh token is saved before anything else can fail. */
-  private async xAccess(): Promise<string> {
+  private async xAccess(renew = false): Promise<string> {
     const saved = this.ctx.storage.kv.get<XTokens>('x');
     if (!saved) throw new NotConnected('No X account is connected.');
-    if (saved.expires > Date.now() + 60_000) return saved.access;
+    if (!renew && saved.expires > Date.now() + 60_000) return saved.access;
     const next = await xTokens(this.env, { grant_type: 'refresh_token', refresh_token: saved.refresh });
     this.ctx.storage.kv.put('x', next);
     await this.ctx.storage.sync();
+    console.log({ message: 'Renewed the X sign-in', granted: next.scope });
     return next.access;
   }
 
@@ -125,7 +126,7 @@ export class House extends DurableObject<Env> {
       // Marked first, so that no failure can ever send it twice.
       this.ctx.storage.kv.put('test-post', label);
       await this.ctx.storage.sync();
-      const access = await this.xAccess();
+      const access = await this.xAccess(true); // renewing logs which permissions X granted
       const media = await uploadToX(this.env, await winnerPicture({ ...withFace(row), day, players: 1 }, 'Test, not a winner'), access);
       const id = await postToX(this.env, testText(row), access, media);
       console.log({ message: 'Test post sent to X', label, id, media });

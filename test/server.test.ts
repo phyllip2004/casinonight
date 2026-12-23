@@ -123,7 +123,7 @@ describe('play', () => {
 describe('the daily close', () => {
   /** Stands in for X. Each refresh token works once, as on the real service. */
   function fakeX(username = 'owner') {
-    const x = { valid: 'r0', access: 'a0', n: 0, posts: [] as string[], refreshes: 0, down: 0, pictures: [] as Uint8Array[], pictureDown: 0, attached: [] as unknown[] };
+    const x = { valid: 'r0', access: 'a0', n: 0, posts: [] as string[], refreshes: 0, down: 0, pictures: [] as Uint8Array[], pictureDown: 0, attached: [] as unknown[], scope: 'tweet.read users.read tweet.write media.write offline.access', steps: [] as string[] };
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input: any, init: any) => {
       const path = String(input).replace('https://x.test', '');
       const auth = init.headers.authorization;
@@ -135,10 +135,18 @@ describe('the daily close', () => {
           x.refreshes++;
         } else if (p.get('code') !== 'good' || !p.get('code_verifier') || p.get('redirect_uri') !== 'https://casino.test/connect-x/callback') return new Response('bad code', { status: 400 });
         x.n++; x.valid = 'r' + x.n; x.access = 'a' + x.n;
-        return Response.json({ access_token: x.access, refresh_token: x.valid, expires_in: 7200 });
+        return Response.json({ access_token: x.access, refresh_token: x.valid, expires_in: 7200, scope: x.scope });
       }
       if (auth !== 'Bearer ' + x.access) return new Response('unauthorized', { status: 401 });
       if (path === '/2/users/me') return Response.json({ data: { username } });
+      if (path.startsWith('/2/media/upload/')) {
+        if (x.pictureDown-- > 0) return new Response('no pictures today', { status: 500 });
+        const step = path.slice(16);
+        x.steps.push(step);
+        if (step === '7/append') x.pictures.push(new Uint8Array(await init.body.get('media').arrayBuffer()));
+        else if (step === 'initialize' && !(JSON.parse(init.body).total_bytes > 1000)) return new Response('bad', { status: 400 });
+        return Response.json({ data: { id: '7' } });
+      }
       if (path === '/2/media/upload') {
         if (x.pictureDown-- > 0) return new Response('no pictures today', { status: 500 });
         if (init.body.get('media_category') !== 'tweet_image') return new Response('bad', { status: 400 });
@@ -201,6 +209,25 @@ describe('the daily close', () => {
     expect(x.attached).toEqual([undefined]);
   });
 
+  it('uploads the picture in steps when X refuses it in one request', async () => {
+    await reset();
+    const x = fakeX();
+    await connect();
+    await house().report(yesterday, 'Champ', 600_00, 1);
+    x.pictureDown = 1;
+    await cron();
+    expect(x.steps).toEqual(['initialize', '7/append', '7/finalize']);
+    expect(x.pictures).toHaveLength(1);
+    expect(x.attached).toEqual(['7']);
+  });
+
+  it('says so when X grants a sign-in without pictures', async () => {
+    await reset();
+    fakeX().scope = 'tweet.read users.read tweet.write offline.access';
+    expect(await (await connect()).done.text()).toContain('Connected without pictures');
+    expect(await house().xConnected()).toBe(true);
+  });
+
   it('keeps each replacement refresh token, day after day', async () => {
     await reset();
     const x = fakeX();
@@ -256,7 +283,7 @@ describe('the daily close', () => {
     expect(x.attached).toEqual(['m1']);
     expect(await house().leaderboard(null)).toEqual(before);
     // A refused picture means no post at all, and no second try.
-    x.pictureDown = 1;
+    x.pictureDown = 2;
     await ask('b');
     await house().closeDays();
     await house().closeDays();

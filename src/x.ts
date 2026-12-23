@@ -21,7 +21,9 @@ export const testText = ({ username, balance }: { username: string; balance: num
   `🎰 Casino Night test post, not a result.\n\nChecking that player avatars show up. This is ${username}, with ${money(balance)} so far today.\n\nThe real winner is announced just after midnight UTC.`;
 
 export const SCOPES = 'tweet.read users.read tweet.write media.write offline.access';
-export interface XTokens { access: string; refresh: string; expires: number }
+/** `scope` lists what X granted, which can be less than was asked for. Sign-ins saved by older versions lack it. */
+export interface XTokens { access: string; refresh: string; expires: number; scope?: string }
+export const noPictures = (t: XTokens) => t.scope !== undefined && !t.scope.split(' ').includes('media.write');
 
 /** X refused the saved sign-in, so the account has to be connected again. */
 export class NotConnected extends Error {}
@@ -39,9 +41,9 @@ export async function xTokens(env: Env, params: Record<string, string>): Promise
   const text = await res.text();
   if (res.status === 400 || res.status === 401) throw new NotConnected(`X refused the sign-in (${res.status}): ${text.slice(0, 300)}`);
   if (!res.ok) throw new Error(`X answered ${res.status}: ${text.slice(0, 300)}`);
-  const t = JSON.parse(text) as { access_token: string; refresh_token?: string; expires_in: number };
+  const t = JSON.parse(text) as { access_token: string; refresh_token?: string; expires_in: number; scope?: string };
   if (!t.refresh_token) throw new NotConnected('X did not give a refresh token.');
-  return { access: t.access_token, refresh: t.refresh_token, expires: Date.now() + t.expires_in * 1000 };
+  return { access: t.access_token, refresh: t.refresh_token, expires: Date.now() + t.expires_in * 1000, scope: t.scope };
 }
 
 export async function xUsername(env: Env, access: string): Promise<string> {
@@ -52,14 +54,32 @@ export async function xUsername(env: Env, access: string): Promise<string> {
 
 /** Uploads a PNG and returns the id that a post uses to attach it. */
 export async function uploadToX(env: Env, png: Uint8Array, access: string): Promise<string> {
-  const form = new FormData();
-  form.set('media', new Blob([png], { type: 'image/png' }), 'winner.png');
-  form.set('media_category', 'tweet_image');
-  const res = await fetch(`${env.X_API_BASE ?? API}/2/media/upload`, { method: 'POST', headers: { authorization: `Bearer ${access}` }, body: form, signal: timeout() });
-  const body = await res.text();
-  if (res.status === 401) throw new NotConnected(`X answered 401: ${body.slice(0, 300)}`);
-  if (!res.ok) throw new Error(`X refused the picture (${res.status}): ${body.slice(0, 300)}`);
-  return (JSON.parse(body) as { data: { id: string } }).data.id;
+  const send = async (path: string, body?: FormData | string): Promise<any> => {
+    const headers: Record<string, string> = { authorization: `Bearer ${access}` };
+    if (typeof body === 'string') headers['content-type'] = 'application/json';
+    const res = await fetch(`${env.X_API_BASE ?? API}/2/media/upload${path}`, { method: 'POST', headers, body, signal: timeout() });
+    const text = await res.text();
+    if (res.status === 401) throw new NotConnected(`X answered 401: ${text.slice(0, 300)}`);
+    if (!res.ok) throw new Error(`X refused the picture (${res.status}) at /2/media/upload${path}: ${text.slice(0, 300)}`);
+    return text ? JSON.parse(text) : {};
+  };
+  const file = new Blob([png], { type: 'image/png' });
+  try {
+    const form = new FormData();
+    form.set('media', file, 'winner.png');
+    form.set('media_category', 'tweet_image');
+    return (await send('', form)).data.id;
+  } catch (e) {
+    if (e instanceof NotConnected) throw e;
+    console.error({ message: 'X refused the picture in one request, trying it in steps', error: String(e) });
+  }
+  const { id } = (await send('/initialize', JSON.stringify({ media_type: 'image/png', total_bytes: png.length, media_category: 'tweet_image' }))).data;
+  const part = new FormData();
+  part.set('segment_index', '0');
+  part.set('media', file, 'winner.png');
+  await send(`/${id}/append`, part);
+  await send(`/${id}/finalize`);
+  return id;
 }
 
 /** Returns the post id, or null if X says this exact post is already up. Throws on any other failure. */
