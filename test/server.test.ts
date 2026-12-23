@@ -1,6 +1,7 @@
 import { createExecutionContext, createScheduledController, env, runDurableObjectAlarm, runInDurableObject, waitOnExecutionContext } from 'cloudflare:test';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defaultAvatar, setPart, validAvatar } from '../public/avatar.js';
+import { newPet } from '../public/pets.js';
 import worker, { type Env } from '../src/index.ts';
 import { nameProblem } from '../src/names.ts';
 import { winnerText } from '../src/x.ts';
@@ -117,6 +118,81 @@ describe('play', () => {
     expect((await call('/api/play', { game: 'slots', bet: 100 }, c)).data.error).toMatch(/out of money/);
     await put(yesterday);
     expect((await call('/api/me', undefined, c)).data.me).toMatchObject({ balance: 500_00, rounds: 0, bust: false });
+  });
+});
+
+describe('the bank', () => {
+  const put = (name: string, day: object, bank?: object) => runInDurableObject(E.PLAYER.getByName(name), (_o, s) => {
+    s.storage.kv.put('day', { day: today(), balance: 500_00, rounds: 3, biggestWin: 0, table: null, ...day });
+    if (bank) s.storage.kv.put('bank', { money: 0, owned: [], pets: {}, ...bank });
+  });
+  const me = async (c: string) => (await call('/api/me', undefined, c)).data.me;
+
+  it('banks the winnings of a finished day exactly once, and never a loss', async () => {
+    const c = await join('Hana');
+    await put('hana', { day: yesterday, balance: 736_50 });
+    const all = await Promise.all([me(c), me(c), call('/api/play', { game: 'slots', bet: 100 }, c)]);
+    expect(all[0]).toMatchObject({ balance: 500_00, bank: 236_50, banked: { day: yesterday, amount: 236_50 } });
+    expect((await me(c)).bank).toBe(236_50);
+    await put('hana', { day: yesterday, balance: 120_00 });
+    expect(await me(c)).toMatchObject({ balance: 500_00, bank: 236_50 });
+  });
+
+  it('cashes out winnings only, keeps the score, and does not bank them again', async () => {
+    const c = await join('Ivan');
+    await put('ivan', { balance: 900_00 });
+    const out = (amount: unknown) => call('/api/cashout', { amount }, c);
+    for (const bad of [0, -100, 1.5, '100', null, 400_01, Infinity]) expect((await out(bad)).status, String(bad)).toBe(400);
+    expect((await out(150_00)).data.me).toMatchObject({ balance: 750_00, cashed: 150_00, bank: 150_00 });
+    const both = await Promise.all([out(250_00), out(250_00)]);
+    expect(both.map(r => r.status).sort()).toEqual([200, 400]);
+    expect(await me(c)).toMatchObject({ balance: 500_00, cashed: 400_00, bank: 400_00 });
+    const r = await call('/api/play', { game: 'slots', bet: 100 }, c);
+    await runDurableObjectAlarm(E.PLAYER.getByName('ivan'));
+    expect((await call('/api/leaderboard')).data.top.find((p: any) => p.username === 'Ivan').balance).toBe(r.data.me.balance + 400_00);
+    await put('ivan', { day: yesterday, balance: 510_00, cashed: 400_00 });
+    expect(await me(c)).toMatchObject({ bank: 410_00, cashed: 0 });
+    expect((await call('/api/cashout', { amount: 100 })).status).toBe(401);
+  });
+
+  it('does not cash out in the middle of a round', async () => {
+    const c = await join('Jill');
+    await put('jill', { balance: 900_00 });
+    await call('/api/play', { game: 'holdem', action: 'deal', bet: 100_00 }, c);
+    expect((await call('/api/cashout', { amount: 100 }, c)).data.error).toMatch(/open round/);
+  });
+
+  it('sells avatar items once, at the agreed price, and only when there is enough', async () => {
+    const c = await join('Kim');
+    await put('kim', {}, { money: 150_00 });
+    const party = setPart('21100000001', 8, 6), pirate = setPart('21100000001', 8, 8);
+    const wear = (avatar: string, pay?: number, lead?: boolean) => call('/api/avatar', { avatar, pay, lead }, c);
+    expect((await wear(party)).status).toBe(400);
+    expect((await wear(party, 1)).status).toBe(400);
+    expect((await wear(pirate, 400_00)).data.error).toMatch(/not have enough/);
+    expect((await wear(party, 100_00)).data.me).toMatchObject({ avatar: party, bank: 50_00, owned: ['hat:6'] });
+    await wear('21100000001');
+    expect((await wear(party)).data.me).toMatchObject({ avatar: party, bank: 50_00 });
+  });
+
+  it('gives a first pet free, charges for the next, and shows the chosen face to others', async () => {
+    const c = await join('Lena');
+    await put('lena', {}, { money: 600_00 });
+    const wear = (avatar: string, pay?: number, lead?: boolean) => call('/api/avatar', { avatar, pay, lead }, c);
+    await call('/api/play', { game: 'slots', bet: 100 }, c);
+    await runDurableObjectAlarm(E.PLAYER.getByName('lena'));
+    const shown = async () => (await call('/api/leaderboard')).data.top.find((p: any) => p.username === 'Lena').avatar;
+    const dog = newPet('D'), own = defaultAvatar('Lena');
+    expect((await wear(dog, 0)).data.me).toMatchObject({ avatar: own, pets: { D: dog }, bank: 600_00 });
+    expect(await shown()).toBe(own);
+    expect((await wear(dog, 0, true)).data.me).toMatchObject({ avatar: dog, self: own, lead: 'D' });
+    expect(await shown()).toBe(dog);
+    expect((await wear(newPet('C'))).status).toBe(400);
+    const horned = setPart(newPet('C'), 7, 2); // a bow tie, bought together with the cat
+    expect((await wear(horned, 600_00)).data.me).toMatchObject({ avatar: dog, bank: 0, pets: { C: horned, D: dog }, owned: ['C.neck:2'] });
+    expect((await wear(own, 0, true)).data.me).toMatchObject({ avatar: own, lead: null });
+    expect(await shown()).toBe(own);
+    for (const bad of ['D', 'X0000000', dog + '0', 'Dzzzzzzz', 'd3010000']) expect(validAvatar(bad), bad).toBe(false);
   });
 });
 

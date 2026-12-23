@@ -1,5 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import { defaultAvatar, validAvatar } from '../public/avatar.js';
+import { type Bank, cashOut, dress, emptyBank, face, nextDay, publicBank, score } from './bank.ts';
 import { type Day, GameError, isBust, newDay, play, publicDay } from './engine/index.ts';
 import type { Env } from './index.ts';
 import { randomHex, secureRand, sha256, today } from './util.ts';
@@ -63,15 +64,29 @@ export class Player extends DurableObject<Env> {
     this.kv.put('sessions', (this.kv.get<string[]>('sessions') ?? []).filter(s => s !== hash));
   }
 
-  /** Today's state. Anything from an earlier day is overwritten, which is the daily reset. */
+  /** Today's state. An earlier day is closed first: its winnings go to the bank and it is replaced, so it cannot be banked twice. */
   private day(): Day {
     const saved = this.kv.get<Day>('day');
-    return saved?.day === today() ? saved : newDay(today());
+    if (!saved) return newDay(today());
+    if (saved.day === today()) return saved;
+    const next = nextDay(this.bank(), saved, today());
+    this.kv.put('bank', next.bank);
+    this.kv.put('day', next.day);
+    return next.day;
+  }
+
+  /** The bank belongs to the account, so it survives the daily reset. */
+  private bank() { return this.kv.get<Bank>('bank') ?? emptyBank(); }
+
+  /** Everything the player's own screen needs. */
+  private view(a: Account) {
+    const day = publicDay(this.day()); // before the bank, which it may add to
+    return { username: a.username, avatar: this.avatar(a), self: this.self(a), ...day, ...publicBank(this.bank()) };
   }
 
   async me(token: string) {
     const a = await this.account(token);
-    return a && { username: a.username, avatar: this.avatar(a), ...publicDay(this.day()) };
+    return a && this.view(a);
   }
 
   /** What others at a shared table may see. */
@@ -80,16 +95,41 @@ export class Player extends DurableObject<Env> {
     return a && { username: a.username, avatar: this.avatar(a), balance: d.balance, day: d.day, bust: isBust(d) };
   }
 
-  private avatar(a: Account) { return this.kv.get<string>('avatar') ?? defaultAvatar(a.username); }
+  /** The player's own face, which others may not see if a pet leads. */
+  private self(a: Account) { return this.kv.get<string>('avatar') ?? defaultAvatar(a.username); }
+  private avatar(a: Account) { return face(this.bank(), this.self(a)); }
 
-  /** The avatar belongs to the account, so it survives the daily reset. */
-  async setAvatar(token: string, avatar: unknown): Promise<Reply<{}>> {
+  /** Saves the look of the player or a pet. Looks belong to the account, so they survive the daily reset. */
+  async setAvatar(token: string, avatar: unknown, pay: unknown, lead: unknown): Promise<Reply<{ json: string }>> {
     const a = await this.account(token);
     if (!a) return no(401, 'Please sign in again.');
     if (!validAvatar(avatar)) return no(400, 'That avatar is not valid.');
-    this.kv.put('avatar', avatar as string);
-    await this.env.HOUSE.getByName('house').setAvatar(a.username, avatar as string);
-    return { ok: true };
+    this.day(); // last night's winnings can be spent at once
+    try {
+      this.kv.put('bank', dress(this.bank(), avatar as string, pay, lead));
+    } catch (e) {
+      if (e instanceof GameError) return no(400, e.message);
+      throw e;
+    }
+    if (!/^[A-Z]/.test(avatar as string)) this.kv.put('avatar', avatar as string);
+    const json = JSON.stringify({ me: this.view(a) });
+    await this.env.HOUSE.getByName('house').setAvatar(a.username, this.avatar(a));
+    return { ok: true, json };
+  }
+
+  /** Moves some of today's winnings to the bank. The score stays the same, so the leaderboard need not hear of it. */
+  async cashOut(token: string, amount: unknown): Promise<Reply<{ json: string }>> {
+    const a = await this.account(token);
+    if (!a) return no(401, 'Please sign in again.');
+    try {
+      const day = this.day(), next = cashOut(this.bank(), day, amount);
+      this.kv.put('bank', next.bank);
+      this.kv.put('day', next.day);
+      return { ok: true, json: JSON.stringify({ me: this.view(a) }) };
+    } catch (e) {
+      if (e instanceof GameError) return no(400, e.message);
+      throw e;
+    }
   }
 
   async play(token: string, req: unknown): Promise<Reply<{ json: string }>> {
@@ -105,9 +145,9 @@ export class Player extends DurableObject<Env> {
       const { day, round } = play(this.day(), req, secureRand);
       this.kv.put('day', day);
       // Money on the table is not counted until it is won back.
-      this.kv.put('score:' + day.day, { username: a.username, avatar: this.avatar(a), balance: day.balance, at: now } satisfies Score);
+      this.kv.put('score:' + day.day, { username: a.username, avatar: this.avatar(a), balance: score(day), at: now } satisfies Score);
       if (!(await this.ctx.storage.getAlarm())) await this.ctx.storage.setAlarm(now + 3000);
-      return { ok: true, json: JSON.stringify({ round, me: { username: a.username, avatar: this.avatar(a), ...publicDay(day) } }) };
+      return { ok: true, json: JSON.stringify({ round, me: this.view(a) }) };
     } catch (e) {
       if (e instanceof GameError) return no(400, e.message);
       throw e;
@@ -117,7 +157,7 @@ export class Player extends DurableObject<Env> {
   /** Sends scores to the leaderboard, at most once every few seconds. A failed alarm is retried by the platform. */
   override async alarm() {
     for (const [key, s] of [...this.kv.list<Score>({ prefix: 'score:' })]) {
-      await this.env.HOUSE.getByName('house').report(key.slice(6), s.username, s.balance, s.at, this.kv.get<string>('avatar') ?? s.avatar);
+      await this.env.HOUSE.getByName('house').report(key.slice(6), s.username, s.balance, s.at, this.avatar(this.kv.get<Account>('account')!));
       // Keep it if a newer bet landed while we were reporting.
       if (this.kv.get<{ at: number }>(key)?.at === s.at) this.kv.delete(key);
       else if (!(await this.ctx.storage.getAlarm())) await this.ctx.storage.setAlarm(Date.now() + 3000);

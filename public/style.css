@@ -80,21 +80,42 @@ input { width: 100%; min-height: 48px; padding: 0 14px; border-radius: 10px; bor
 .bust b { font: 400 40px/1.3 var(--sign); color: var(--gold); display: block; font-variant-numeric: tabular-nums; }
 .notice { background: var(--gold); color: var(--ink); border-radius: 12px; padding: 12px 16px; margin-bottom: 20px; font-weight: 600; }
 
-/* Avatar maker */
-.maker { max-width: 640px; }
-.look { position: sticky; top: 66px; z-index: 1; display: flex; align-items: center; justify-content: space-evenly; gap: 12px; background: var(--deep); border-radius: 20px; padding: 12px; box-shadow: 0 6px 0 var(--felt); }
-.look .face { width: 150px; height: 150px; border: 5px solid var(--cream); }
-.look .btn { background: var(--cream); color: var(--ink); }
+/* Avatar maker and shop */
+.maker, .bank { max-width: 640px; }
+a.stat { text-decoration: none; }
+#view:has(.maker) ~ #toast { bottom: 110px; }
+.purse { margin-left: auto; padding: 10px 14px; border-radius: 22px; background: var(--deep); text-decoration: none; font-size: 14px; white-space: nowrap; }
+.purse b { color: var(--gold); font-variant-numeric: tabular-nums; }
+.kinds { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
+.kinds button { background: var(--deep); border-radius: 14px; padding: 8px 4px; border: 3px solid transparent; font-weight: 700; line-height: 1.2; }
+.kinds button[aria-pressed=true] { border-color: var(--gold); }
+.kinds .face { width: 46px; height: 46px; margin: 0 auto 4px; }
+.kinds span, .kinds small, .pick small { display: block; }
+.kinds small, .pick small { min-height: 1.3em; font-size: 13px; color: var(--gold); font-variant-numeric: tabular-nums; }
+.look { position: sticky; top: 66px; z-index: 1; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 16px; background: var(--deep); border-radius: 20px; padding: 12px 16px; box-shadow: 0 6px 0 var(--felt); }
+.look .face { width: 132px; height: 132px; border: 5px solid var(--cream); }
+.look p, .lead { font-size: 15px; line-height: 1.35; }
+.lead { display: flex; align-items: center; gap: 10px; min-height: 48px; font-weight: 600; cursor: pointer; } .lead input { flex: none; width: 26px; height: 26px; accent-color: var(--gold); }
 .tabs { display: flex; gap: 8px; overflow-x: auto; padding: 14px 0; scrollbar-width: none; }
 .tabs button { flex: none; min-height: 44px; padding: 0 16px; border-radius: 22px; background: var(--deep); font-weight: 600; }
 .tabs button[aria-pressed=true] { background: var(--cream); color: var(--ink); }
+#choices h2, .bank > h2 { font-size: 18px; margin: 8px 0 12px; }
 .picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 10px; padding-bottom: 16px; }
-.pick { background: var(--deep); border-radius: 14px; padding: 10px 4px; font-size: 14px; font-weight: 600; line-height: 1.2; border: 3px solid transparent; }
+.pick { background: var(--deep); border-radius: 14px; padding: 10px 4px; font-size: 14px; font-weight: 600; line-height: 1.2; border: 3px solid transparent; text-align: center; text-decoration: none; }
 .pick .face { width: 68px; height: 68px; margin: 0 auto 6px; }
+.pick small { margin-top: 3px; }
 .pick[aria-pressed=true], .swatch[aria-pressed=true] { border-color: var(--gold); }
 .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(60px, 1fr)); gap: 12px; padding-bottom: 16px; }
 .swatch { height: 60px; border-radius: 14px; background: var(--c); border: 3px solid #fff3d633; }
 .swatch[aria-pressed=true] { box-shadow: inset 0 0 0 3px var(--ink); }
+#cost { font-size: 14px; font-weight: 600; margin-bottom: 8px; } #cost:empty { display: none; }
+
+/* Bank */
+.bankbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--deep); border-radius: 16px; padding: 12px 16px; margin-bottom: 12px; text-decoration: none; font-size: 14px; }
+.bankbar b { display: block; font-size: 20px; line-height: 1.2; color: var(--gold); font-variant-numeric: tabular-nums; } .bankbar .btn { display: grid; place-content: center; text-align: center; line-height: 1.2; padding: 0 14px; }
+.vault { background: var(--gold); color: var(--ink); border-radius: 20px; padding: 22px 18px; text-align: center; } .vault b { display: block; font: 400 clamp(30px, 11vw, 52px)/1.15 var(--sign); overflow-wrap: anywhere; } .vault small { font-size: 14px; }
+.cash { background: var(--deep); border-radius: 20px; padding: 18px; margin: 14px 0 24px; display: grid; gap: 12px; } .cash h2 { font-size: 18px; } .cash ul { margin: 0; padding-left: 20px; font-size: 14px; } .cash .btn.quiet { background: var(--night); }
+.btn.wide { display: grid; place-content: center; text-decoration: none; }
 
 /* Game rooms */
 .room { max-width: 900px; margin: auto; padding: 14px 16px 40px; }

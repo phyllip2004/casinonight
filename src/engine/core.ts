@@ -13,6 +13,8 @@ export interface Day {
   balance: number;
   rounds: number;
   biggestWin: number;
+  /** Winnings moved to the bank today. They still count towards the score. */
+  cashed?: number;
   /** Slot spins so far today, which decide the daily rewards. */
   spins?: number;
   /** The one unfinished round, if any. Holds hidden cards: never send it to a client as is. */
