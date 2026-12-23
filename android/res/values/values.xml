@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Casino Night</string>
+    <!-- Address of the live server, for example https://casino-night.example.workers.dev
+         While this is empty the app plays offline using the copy of the game packed inside it.
+         build.sh fills it in from the SERVER_URL variable. -->
+    <string name="server_url" translatable="false"></string>
+    <color name="night">#073B2D</color>
+    <color name="felt">#0D6B4F</color>
+    <style name="App" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/felt</item>
+        <item name="android:statusBarColor">@color/night</item>
+        <item name="android:navigationBarColor">@color/night</item>
+        <item name="android:colorAccent">#FFC93C</item>
+    </style>
+</resources>

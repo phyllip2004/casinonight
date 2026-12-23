@@ -1,6 +1,6 @@
 # Casino Night
 
-A play-money casino on Cloudflare Workers. Every player starts each day with $500. Whoever has the most at midnight UTC wins, is announced on X, and then everything resets.
+A play-money casino app for Android, with a Cloudflare Workers server. Every player starts each day with $500. Whoever has the most at midnight UTC wins, is announced on X, and then everything resets.
 
 Games: blackjack, Texas hold'em against the dealer, video poker, craps, roulette, slots, baccarat and plinko.
 
@@ -17,6 +17,15 @@ Games: blackjack, Texas hold'em against the dealer, video poker, craps, roulette
 
     npx wrangler login
     npm run deploy
+
+## Build the Android app
+
+    ./android/build.sh                                         # plays offline, no server needed
+    SERVER_URL=https://your-address VERSION=2 ./android/build.sh   # plays on the live server
+
+The result is `dist/casino-night.apk`. The script lists the Ubuntu packages it needs. Raise `VERSION` for every release and always sign with the same `KEYSTORE`, or phones will refuse the update. The key made by default is for testing only: use a new private one before publishing.
+
+The app is a small Android shell in `android/` around the same screens as the website, so a change in `public/` reaches both.
 
 ## Turn on the daily X post
 
