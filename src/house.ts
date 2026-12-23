@@ -36,6 +36,13 @@ export class House extends DurableObject<Env> {
       const has = this.sql.exec<{ name: string }>(`SELECT name FROM pragma_table_info('${table}')`).toArray().some(c => c.name === 'avatar');
       if (!has) this.sql.exec(`ALTER TABLE ${table} ADD COLUMN avatar TEXT`);
     }
+    const early = env.EARLY_RESET, kv = ctx.storage.kv;
+    if (early?.startsWith(today() + ':') && kv.get<{ label: string }>('reset')?.label !== early) {
+      // The old scores are kept aside, in case the reset has to be put right by hand.
+      const old = this.sql.exec('SELECT * FROM scores WHERE day = ?', today()).toArray();
+      kv.put('reset', { label: early, at: Date.now(), old });
+      this.sql.exec('DELETE FROM scores WHERE day = ?', today());
+    }
     this.testers = new Set((env.TEST_ACCOUNTS ?? '').toLowerCase().split(',').filter(Boolean));
     for (const name of this.testers) this.sql.exec('DELETE FROM scores WHERE lower(username) = ?', name);
   }
@@ -68,6 +75,8 @@ export class House extends DurableObject<Env> {
 
   async report(day: string, username: string, balance: number, at: number, avatar = defaultAvatar(username)) {
     if (this.testers.has(username.toLowerCase())) return;
+    const reset = this.ctx.storage.kv.get<{ label: string; at: number }>('reset');
+    if (reset?.label.startsWith(day + ':') && at < reset.at) return; // from before an early reset
     if (this.sql.exec('SELECT 1 FROM winners WHERE day = ?', day).toArray().length) return; // too late, day closed
     this.sql.exec(
       `INSERT INTO scores (day, username, balance, at, avatar) VALUES (?, ?, ?, ?, ?)

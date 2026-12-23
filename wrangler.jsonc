@@ -19,7 +19,8 @@
     // New accounts allowed per IP address per day. Enough for a household or a party, but stops endless fresh starts.
     "MAX_SIGNUPS_PER_IP": "20",
     // Accounts used to test the live server. They can play but are never ranked.
-    "TEST_ACCOUNTS": "TestPlayer,TestPlayer2,TestPlayer3,TestPlayer4,TestPlayer5"
+    "TEST_ACCOUNTS": "TestPlayer,TestPlayer2,TestPlayer3,TestPlayer4,TestPlayer5",
+    "EARLY_RESET": "2026-12-23:1"
   },
   "observability": { "enabled": true }
   // Secrets: X_CLIENT_ID, X_CLIENT_SECRET, X_USERNAME. See the README.

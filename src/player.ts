@@ -67,8 +67,13 @@ export class Player extends DurableObject<Env> {
   /** Today's state. An earlier day is closed first: its winnings go to the bank and it is replaced, so it cannot be banked twice. */
   private day(): Day {
     const saved = this.kv.get<Day>('day');
+    const early = this.env.EARLY_RESET, now = !!early?.startsWith(today() + ':') && this.kv.get('reset') !== early;
+    if (now) {
+      this.kv.put('reset', early); // also for players with no money yet, whose day starts after the reset
+      this.kv.delete('score:' + today());
+    }
     if (!saved) return newDay(today());
-    if (saved.day === today()) return saved;
+    if (saved.day === today() && !now) return saved;
     const next = nextDay(this.bank(), saved, today());
     this.kv.put('bank', next.bank);
     this.kv.put('day', next.day);
@@ -156,6 +161,7 @@ export class Player extends DurableObject<Env> {
 
   /** Sends scores to the leaderboard, at most once every few seconds. A failed alarm is retried by the platform. */
   override async alarm() {
+    this.day(); // an early reset drops the score from before it
     for (const [key, s] of [...this.kv.list<Score>({ prefix: 'score:' })]) {
       await this.env.HOUSE.getByName('house').report(key.slice(6), s.username, s.balance, s.at, this.avatar(this.kv.get<Account>('account')!));
       // Keep it if a newer bet landed while we were reporting.

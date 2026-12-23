@@ -196,6 +196,47 @@ describe('the bank', () => {
   });
 });
 
+describe('an early reset', () => {
+  it('banks winnings and clears the board once, and only on its own day', async () => {
+    const c = await join('Mona'), stub = E.PLAYER.getByName('mona'), early = today() + ':t';
+    const set = (o: any, value?: string) => { o.env = { ...o.env, EARLY_RESET: value }; };
+    const me = async () => (await call('/api/me', undefined, c)).data.me;
+    const t0 = Date.now() - 10;
+    await runInDurableObject(stub, (o: any, s) => {
+      s.storage.kv.put('day', { day: today(), balance: 736_50, rounds: 3, spins: 3, biggestWin: 0, table: null });
+      s.storage.kv.put('score:' + today(), { username: 'Mona', avatar: '', balance: 736_50, at: t0 });
+      set(o, yesterday + ':t');
+    });
+    expect((await me()).balance).toBe(736_50);
+    const board = E.HOUSE.getByName('early');
+    await board.report(today(), 'Mona', 736_50, t0);
+    await runInDurableObject(board, async (_o: any, s) => {
+      const { House } = await import('../src/house.ts');
+      const next = new House(s, { ...E, EARLY_RESET: early });
+      expect((await next.leaderboard(null)).top).toEqual([]);
+      expect((s.storage.kv.get<any>('reset')).old).toMatchObject([{ username: 'Mona', balance: 736_50 }]);
+      await next.report(today(), 'Mona', 736_50, t0);
+      expect((await next.leaderboard(null)).top).toEqual([]);
+      await next.report(today(), 'Mona', 510_00, Date.now() + 5);
+      expect((await new House(s, { ...E, EARLY_RESET: early }).leaderboard(null)).top).toHaveLength(1);
+      expect(s.storage.sql.exec('SELECT * FROM winners').toArray()).toEqual([]);
+    });
+    await runInDurableObject(stub, async (o: any, s) => {
+      set(o, early);
+      await o.alarm();
+      expect([...s.storage.kv.list({ prefix: 'score:' })]).toEqual([]);
+    });
+    expect(await me()).toMatchObject({ balance: 500_00, spins: 0, bank: 236_50 });
+    const r = await call('/api/play', { game: 'slots', bet: 100 }, c);
+    expect(await me()).toMatchObject({ balance: r.data.me.balance, spins: 1, bank: 236_50 });
+    // Someone who had not played yet keeps the day they start afterwards.
+    const n = await join('Nora');
+    await runInDurableObject(E.PLAYER.getByName('nora'), (o: any) => set(o, early));
+    const first = await call('/api/play', { game: 'slots', bet: 100 }, n);
+    expect((await call('/api/me', undefined, n)).data.me).toMatchObject({ balance: first.data.me.balance, bank: 0, spins: 1 });
+  });
+});
+
 describe('the daily close', () => {
   /** Stands in for X. Each refresh token works once, as on the real service. */
   function fakeX(username = 'owner') {

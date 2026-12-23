@@ -20,6 +20,8 @@ export interface Env {
   TEST_ACCOUNTS?: string;
   /** "label:username" sends one test post to X showing that player. A new label sends another. */
   TEST_POST?: string;
+  /** "2026-12-23:label" ends that day early, once, for everyone. It does nothing on any other day. */
+  EARLY_RESET?: string;
   X_CLIENT_ID?: string;
   X_CLIENT_SECRET?: string;
   /** The only X account that may be connected. */
