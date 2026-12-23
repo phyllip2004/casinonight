@@ -106,7 +106,10 @@ export default {
       return fail(500, 'Something went wrong. Your balance is safe. Please try again.');
     }
   },
-  async scheduled(_event, env) {
-    await env.HOUSE.getByName('house').closeDays();
+  async scheduled(event, env) {
+    const house = env.HOUSE.getByName('house');
+    // The day closes on minutes 1, 11, 21... even while a faster schedule is set for a test post.
+    if (new Date(event.scheduledTime).getUTCMinutes() % 10 === 1) await house.closeDays();
+    await house.testPost();
   },
 } satisfies ExportedHandler<Env>;

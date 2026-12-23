@@ -4,12 +4,13 @@ import { START } from './engine/index.ts';
 import type { Env } from './index.ts';
 import { winnerPicture } from './picture.ts';
 import { today } from './util.ts';
-import { NotConnected, type XTokens, noPictures, postToX, testText, uploadToX, winnerText, xTokens } from './x.ts';
+import { NotConnected, Refused, type XTokens, noPictures, postToX, testText, uploadToX, winnerText, xTokens } from './x.ts';
 
 type WinnerRow = { day: string; username: string; balance: number; players: number; status: string; tries: number; avatar: string | null };
 type Ranked = { username: string; balance: number; avatar: string | null };
 const withFace = <T extends Ranked>(r: T) => ({ ...r, avatar: r.avatar ?? defaultAvatar(r.username) });
 const MAX_TRIES = 30;
+const TEST_TRIES = 20;
 /** After this many failed tries the post goes out without its picture. */
 const PICTURE_TRIES = 2;
 
@@ -118,17 +119,21 @@ export class House extends DurableObject<Env> {
       this.sql.exec("UPDATE winners SET status = 'expired' WHERE status = 'pending' AND day < ?", today(Date.now() - 86_400_000));
     });
     await this.announce();
-    await this.testPost();
   }
 
   /**
-   * Sends the one-time test post named in TEST_POST ("label:username"), if there is one. Each label is tried once,
-   * and only a deploy can set it. The picture is required, and scores and winners are only read.
+   * Sends the one test post named in TEST_POST ("label:username"), if there is one. Only a deploy can set it, and
+   * scores and winners are only read. Failures before the post itself are tried again on the next run; the label is
+   * used up just before posting, so whatever X answers, a label can never be posted twice.
    */
-  private async testPost() {
+  async testPost() {
     const [label, username] = (this.env.TEST_POST ?? '').split(':');
-    if (!label || !username || this.busy || this.ctx.storage.kv.get('test-post') === label) return;
+    if (!label || !username || this.busy) return;
+    const saved = this.ctx.storage.kv.get<{ label: string; tries: number; over: boolean }>('test');
+    const state = saved?.label === label ? saved : { label, tries: 0, over: false };
+    if (state.over) return;
     this.busy = true;
+    const save = async () => { this.ctx.storage.kv.put('test', state); await this.ctx.storage.sync(); };
     try {
       const day = today();
       const row = this.sql.exec<Ranked>('SELECT username, balance, avatar FROM scores WHERE day = ? AND lower(username) = lower(?)', day, username).toArray()[0];
@@ -136,16 +141,20 @@ export class House extends DurableObject<Env> {
         console.log({ message: 'Test post is waiting', label, ranked: !!row, connected: await this.xConnected(), pictures: await this.xPictures() });
         return;
       }
-      // Marked first, so that no failure can ever send it twice.
-      this.ctx.storage.kv.put('test-post', label);
-      await this.ctx.storage.sync();
-      const access = await this.xAccess(true); // renewing logs which permissions X granted
+      state.over = ++state.tries >= TEST_TRIES;
+      await save();
+      const access = await this.xAccess(state.tries === 1); // renewing once logs which permissions X granted
       const media = await uploadToX(this.env, await winnerPicture({ ...withFace(row), day, players: 1 }, 'Test, not a winner'), access);
+      state.over = true;
+      await save();
       const id = await postToX(this.env, testText(row), access, media);
       console.log({ message: 'Test post sent to X', label, id, media });
     } catch (e) {
       if (e instanceof NotConnected) this.forgetX();
-      console.error({ message: 'Test post failed', label, error: String(e) });
+      // X understood and said no, so asking again would change nothing.
+      if (e instanceof Refused && e.status < 500 && e.status !== 429) state.over = true;
+      await save();
+      console.error({ message: 'Test post failed', label, tries: state.tries, willRetry: !state.over, error: String(e) });
     } finally {
       this.busy = false;
     }

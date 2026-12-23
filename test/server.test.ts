@@ -18,7 +18,7 @@ async function call(path: string, body?: unknown, cookie = '', headers: Record<s
 const join = async (username: string) => { ip++; return (await call('/api/signup', { username, password: 'correct horse' })).cookie; };
 const cron = async () => {
   const ctx = createExecutionContext();
-  await worker.scheduled!(createScheduledController() as any, E, ctx);
+  await worker.scheduled!(createScheduledController({ scheduledTime: new Date(Date.UTC(2026, 0, 1, 0, 1)) }) as any, E, ctx);
   await waitOnExecutionContext(ctx);
 };
 const house = () => E.HOUSE.getByName('house');
@@ -123,7 +123,7 @@ describe('play', () => {
 describe('the daily close', () => {
   /** Stands in for X. Each refresh token works once, as on the real service. */
   function fakeX(username = 'owner') {
-    const x = { valid: 'r0', access: 'a0', n: 0, posts: [] as string[], refreshes: 0, down: 0, pictures: [] as Uint8Array[], pictureDown: 0, attached: [] as unknown[], scope: 'offline.access tweet.write media users.read tweet.read', steps: [] as string[], meanwhile: async () => {} };
+    const x = { valid: 'r0', access: 'a0', n: 0, posts: [] as string[], refreshes: 0, down: 0, pictures: [] as Uint8Array[], pictureDown: 0, pictureStatus: 500, attached: [] as unknown[], scope: 'offline.access tweet.write media users.read tweet.read', steps: [] as string[], meanwhile: async () => {} };
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input: any, init: any) => {
       const path = String(input).replace('https://x.test', '');
       const auth = init.headers.authorization;
@@ -141,7 +141,7 @@ describe('the daily close', () => {
       if (auth !== 'Bearer ' + x.access) return new Response('unauthorized', { status: 401 });
       if (path === '/2/users/me') return Response.json({ data: { username } });
       if (path.startsWith('/2/media/upload/')) {
-        if (x.pictureDown-- > 0) return new Response('no pictures today', { status: 500 });
+        if (x.pictureDown-- > 0) return new Response('no pictures today', { status: x.pictureStatus });
         const step = path.slice(16);
         x.steps.push(step);
         if (step === '7/append') x.pictures.push(new Uint8Array(await init.body.get('media').arrayBuffer()));
@@ -149,7 +149,7 @@ describe('the daily close', () => {
         return Response.json({ data: { id: '7' } });
       }
       if (path === '/2/media/upload') {
-        if (x.pictureDown-- > 0) return new Response('no pictures today', { status: 500 });
+        if (x.pictureDown-- > 0) return new Response('no pictures today', { status: x.pictureStatus });
         if (init.body.get('media_category') !== 'tweet_image') return new Response('bad', { status: 400 });
         x.pictures.push(new Uint8Array(await init.body.get('media').arrayBuffer()));
         return Response.json({ data: { id: 'm' + x.pictures.length } });
@@ -290,18 +290,26 @@ describe('the daily close', () => {
     const ask = (label: string) => runInDurableObject(house(), (o: any) => { o.env = { ...o.env, TEST_POST: label + ':tester_one' }; });
     await house().report(today(), 'Tester_One', 600_00, 1);
     const before = await house().leaderboard(null);
+    const run = () => house().testPost();
     await ask('a');
-    await house().closeDays();
-    await house().closeDays();
+    x.pictureDown = 2; // refused at once and in steps, for a passing reason
+    await run();
+    expect(x.posts).toHaveLength(0);
+    await run(); await run();
     expect(x.posts).toHaveLength(1);
     expect(x.posts[0]).toContain('test post, not a result');
     expect(x.attached).toEqual(['m1']);
     expect(await house().leaderboard(null)).toEqual(before);
-    // A refused picture means no post at all, and no second try.
-    x.pictureDown = 2;
+    // A firm no ends it.
     await ask('b');
-    await house().closeDays();
-    await house().closeDays();
+    x.pictureDown = 2; x.pictureStatus = 403;
+    await run(); await run();
+    expect(x.posts).toHaveLength(1);
+    // If X fails during the post itself, it may have gone out, so it is never sent again.
+    await ask('c');
+    x.down = 1;
+    await run(); await run();
+    expect(x.down).toBe(0);
     expect(x.posts).toHaveLength(1);
     await ask('');
   });

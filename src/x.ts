@@ -29,6 +29,11 @@ export const noPictures = (t: XTokens) => t.scope !== undefined && !/(^| )media(
 /** X refused the saved sign-in, so the account has to be connected again. */
 export class NotConnected extends Error {}
 
+/** X answered, and the answer was no. */
+export class Refused extends Error {
+  constructor(public status: number, message: string) { super(message); }
+}
+
 const timeout = () => AbortSignal.timeout(20_000);
 
 /** Swaps a one-time code or a refresh token for new tokens. X accepts each refresh token only once. */
@@ -61,7 +66,7 @@ export async function uploadToX(env: Env, png: Uint8Array, access: string): Prom
     const res = await fetch(`${env.X_API_BASE ?? API}/2/media/upload${path}`, { method: 'POST', headers, body, signal: timeout() });
     const text = await res.text();
     if (res.status === 401) throw new NotConnected(`X answered 401: ${text.slice(0, 300)}`);
-    if (!res.ok) throw new Error(`X refused the picture (${res.status}) at /2/media/upload${path}: ${text.slice(0, 300)}`);
+    if (!res.ok) throw new Refused(res.status, `X refused the picture (${res.status}) at /2/media/upload${path}: ${text.slice(0, 300)}`);
     return text ? JSON.parse(text) : {};
   };
   const file = new Blob([png], { type: 'image/png' });
