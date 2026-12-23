@@ -14,7 +14,7 @@ export function winnerText({ day, username, balance, players }: Result): string 
   return `🏆 Casino Night winner for ${date}: ${username}\n\nEarned ${money(profit)}, turning ${money(START)} into ${money(balance)} and beating the board of ${field}.\n\nThe tables just reset. Everyone starts again with ${money(START)}.`;
 }
 
-export const SCOPES = 'tweet.read users.read tweet.write offline.access';
+export const SCOPES = 'tweet.read users.read tweet.write media.write offline.access';
 export interface XTokens { access: string; refresh: string; expires: number }
 
 /** X refused the saved sign-in, so the account has to be connected again. */

@@ -179,7 +179,7 @@ describe('the daily close', () => {
     fakeX('stranger');
     const { to, done } = await connect();
     expect(to.origin + to.pathname).toBe('https://x.com/i/oauth2/authorize');
-    expect(to.searchParams.get('scope')).toBe('tweet.read users.read tweet.write offline.access');
+    expect(to.searchParams.get('scope')).toBe('tweet.read users.read tweet.write media.write offline.access');
     expect(to.searchParams.get('code_challenge_method')).toBe('S256');
     expect(done.status).toBe(403);
     expect(await house().xConnected()).toBe(false);
