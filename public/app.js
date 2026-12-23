@@ -1,0 +1,199 @@
+import { POSTER, SCENES } from './art.js';
+import { GAMES, usd } from './games.js';
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const view = $('#view');
+const S = { me: null, next: null, resetsAt: 0, skew: 0, bet: 1000, chip: 500, board: null, busy: false, game: null };
+
+/* ---------- Server ---------- */
+async function api(path, body) {
+  try {
+    const data = window.casinoDemo ? await window.casinoDemo(path, body) : await (async () => {
+      const res = await fetch('/api/' + path, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {});
+      return { ...(await res.json()), status: res.status };
+    })();
+    if (data.now) { S.skew = data.now - Date.now(); S.resetsAt = data.resetsAt; }
+    return data;
+  } catch {
+    return { status: 0, error: 'No connection. Check your internet and try again.' };
+  }
+}
+let toastTimer;
+function toast(text) {
+  $('#toast').textContent = text;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => ($('#toast').textContent = ''), 4000);
+}
+
+/* ---------- Top bar ---------- */
+const left = () => Math.max(0, S.resetsAt - Date.now() - S.skew);
+const clock = () => { const s = Math.floor(left() / 1000); return [s / 3600, s / 60 % 60, s % 60].map(n => String(Math.floor(n)).padStart(2, '0')).join(':'); };
+const profit = b => { const p = b - 50000; return !p ? 'Even' : `<span class="${p >= 0 ? 'up' : 'down'}">${p >= 0 ? 'Up' : 'Down'} ${usd(Math.abs(p))}</span>`; };
+function top() {
+  $('#top').innerHTML = `<div class="bar"><a class="brand" href="#lobby" aria-label="Casino Night lobby">Casino Night</a>
+    <div class="stat">Resets in<b class="clock">${clock()}</b></div>
+    ${S.me ? `<div class="stat money"><b>${usd(S.me.balance)}</b>${profit(S.me.balance)}</div>` : ''}</div>`;
+}
+let turning = false;
+setInterval(async () => {
+  for (const c of document.querySelectorAll('.clock')) c.textContent = clock();
+  if (S.resetsAt && !left() && !turning && !S.busy) {
+    turning = true;
+    const r = await api('me');
+    if (r.status !== 0 && left()) { S.me = r.me; toast('A new day has started. Everyone is back to $500.'); await loadBoard(); show(); }
+    setTimeout(() => (turning = false), 5000);
+  }
+}, 1000);
+
+/* ---------- Leaderboard ---------- */
+async function loadBoard() {
+  const b = await api('leaderboard');
+  if (b.top) S.board = b;
+  const el = $('#board');
+  if (el) el.innerHTML = board();
+}
+function board() {
+  const b = S.board;
+  if (!b) return '';
+  const c = b.champion;
+  return (c ? `<div class="champ">${c.profit > 0 ? "Yesterday's winner" : 'The house won yesterday. Closest was'}<b>${esc(c.username)}</b>${c.profit > 0 ? `earned ${usd(c.profit)}` : `finished with ${usd(c.balance)}`}</div>` : '') +
+    `<div class="board"><h2>Today's leaders</h2>${b.top.length ? `<ol>${b.top.slice(0, 10).map((p, i) => `<li class="${p.username === S.me?.username ? 'me' : ''}"><span>${i + 1}</span><span>${esc(p.username)}</span><b>${usd(p.balance)}</b></li>`).join('')}</ol>` : '<p>Nobody has placed a bet yet today. First on the board gets the top spot.</p>'}
+    <p>${b.rank ? `You are number ${b.rank.toLocaleString('en-US')} of ${b.players.toLocaleString('en-US')}. ` : ''}${window.casinoDemo ? 'The other names here are samples. ' : ''}The leader at midnight UTC is announced on X. Money still on a table does not count.</p></div>`;
+}
+setInterval(() => { if (!document.hidden && $('#board')) loadBoard(); }, 20000);
+
+/* ---------- Pages ---------- */
+function welcome() {
+  view.innerHTML = `<section class="poster"><div><div class="art">${POSTER}</div><div class="words"><h1>Casino Night</h1>
+    <p class="lede">Everyone in the world starts the day with $500 of play money. Win as much as you can before midnight UTC. Lose it all and you are out until tomorrow.</p></div>
+    <form class="join" id="join"><h2 id="jt">Take a seat</h2>
+      <label>Username<input id="username" name="username" autocomplete="username" maxlength="16" required spellcheck="false" autocapitalize="none"></label>
+      <label>Password<input id="password" name="password" type="password" autocomplete="new-password" minlength="8" required></label>
+      <p id="hint">If you win, your username is posted on X.</p><p class="error" role="alert"></p>
+      <button class="btn go" id="js">Start with $500</button><button class="link" type="button" id="swap">I already have an account</button></form></div></section>
+    <div class="wrap lobby"><section><h2>On the floor</h2><div class="tiles">${tiles()}</div></section><aside id="board">${board()}</aside></div>`;
+  let isNew = true;
+  $('#swap').onclick = () => {
+    isNew = !isNew;
+    $('#jt').textContent = isNew ? 'Take a seat' : 'Welcome back';
+    $('#js').textContent = isNew ? 'Start with $500' : 'Sign in';
+    $('#hint').hidden = !isNew;
+    $('#swap').textContent = isNew ? 'I already have an account' : 'I need an account';
+    $('#password').autocomplete = isNew ? 'new-password' : 'current-password';
+  };
+  $('#join').onsubmit = async e => {
+    e.preventDefault();
+    $('#js').disabled = true;
+    const r = await api(isNew ? 'signup' : 'login', { username: $('#username').value.trim(), password: $('#password').value });
+    $('#js').disabled = false;
+    if (!r.me) return ($('.error').textContent = r.error);
+    S.me = r.me;
+    show();
+    loadBoard();
+  };
+}
+const tiles = () => Object.entries(GAMES).map(([id, g]) => `<a class="tile" href="#${S.me ? id : 'lobby'}" style="--c:${g.color}${g.dark ? ';--t:#15241e' : ''}">${SCENES[id]}<div><h3>${g.name}</h3>${g.blurb}</div></a>`).join('');
+const bust = () => `<div class="bust"><h2>You are out for today</h2><p>Everyone gets a fresh $500 in</p><b class="clock">${clock()}</b></div>`;
+
+function lobby() {
+  const open = S.me.table && GAMES[S.me.table.game];
+  view.innerHTML = `<div class="wrap">${S.me.bust ? bust() : ''}${open ? `<p class="notice">You have an open round. <a href="#${S.me.table.game}">Go back to ${open.name.replace(/^[BCV]/, c => c.toLowerCase())}</a> to finish it.</p>` : ''}
+    <div class="lobby"><section><h2>Pick a table</h2><div class="tiles">${tiles()}</div></section><aside id="board">${board()}</aside></div>
+    <p style="margin-top:24px">Playing as <b>${esc(S.me.username)}</b>. ${window.casinoDemo ? '' : '<button class="link" id="out-btn">Sign out</button>'}</p></div>`;
+  if ($('#out-btn')) $('#out-btn').onclick = async () => { await api('logout', {}); S.me = null; show(); };
+}
+
+/* ---------- Betting controls ---------- */
+const KS = ['#1f5fae', '#b3261f', '#0d7a52', '#1b2622', '#7a2a8a'];
+/** Chip values grow with the player's money so a big stack never needs hundreds of taps. */
+const values = () => { const k = 10 ** Math.max(0, Math.floor(Math.log10(Math.max(1, S.me.balance / 500000)) + 1)); return [1, 5, 25, 100, 500].map(v => v * 100 * (S.me.balance < 500000 ? 1 : k)); };
+const short = c => { const d = c / 100; return d >= 1e9 ? d / 1e9 + 'B' : d >= 1e6 ? d / 1e6 + 'M' : d >= 1e3 ? d / 1e3 + 'K' : d; };
+const chips = pick => `<div class="chips">${values().map((v, i) => `<button class="chip ${pick && v === S.chip ? 'on' : ''}" ${pick ? `aria-pressed="${v === S.chip}"` : ''} style="--k:${KS[i]}" data-chip="${v}" aria-label="${pick ? 'Use' : 'Add'} ${usd(v)} chip" ${v > S.me.balance ? 'disabled' : ''}>${short(v)}</button>`).join('')}</div>`;
+
+const table = {
+  me: () => S.me,
+  toast,
+  chip: () => S.chip,
+  chips: () => { if (!values().includes(S.chip)) S.chip = values()[1]; return chips(true); },
+  bet: () => S.bet,
+  bets(label, share = 1) {
+    const max = Math.floor(S.me.balance / share);
+    table.max = max;
+    if (S.me.balance >= 100) S.bet = Math.max(100, Math.min(S.bet, max));
+    return `<div class="controls">${chips(false)}<div class="amount"><label><span>$</span><input id="bet" inputmode="decimal" aria-label="Bet in dollars" value="${S.bet / 100}"></label>
+      <button class="btn quiet" data-bet="half">Half</button><button class="btn quiet" data-bet="double">Double</button><button class="btn quiet" data-bet="max">${share > 1 ? 'Max' : 'All in'}</button></div>
+      <div class="acts"><button class="btn go" data-a="go" ${max < 100 ? 'disabled' : ''}>${label}</button></div></div>`;
+  },
+  async send(move) {
+    const r = await api('play', { game: S.game, ...move });
+    if (r.error) {
+      toast(r.error);
+      if (r.status === 401) { S.me = null; show(); }
+      else if (r.status !== 400 && r.status !== 429) { const m = await api('me'); if (m.me) { S.me = m.me; show(); } }
+      return null;
+    }
+    // The table state is needed at once; the balance waits for commit() so it cannot spoil the result.
+    S.next = r.me;
+    S.me = { ...r.me, balance: r.round ? S.me.balance - r.round.staked * (S.me.table ? 0 : 1) : r.me.balance };
+    if (S.me.balance < 0) S.me.balance = r.me.balance;
+    top();
+    return r;
+  },
+  commit() {
+    if (S.next) S.me = S.next;
+    S.next = null;
+    top();
+    if (S.me.bust && $('#game')) setTimeout(() => { if (S.me?.bust && S.game) location.hash = 'lobby'; }, 2600);
+    // Refresh the bet controls, whose limits depend on the balance.
+    const old = $('#bet');
+    if (old) { const go = $('#game [data-a=go]'), box = document.createElement('div'); box.innerHTML = table.bets(esc(go.textContent), S.game === 'holdem' ? 3 : 1); old.closest('.controls').replaceWith(box.firstChild); }
+  },
+};
+function setBet(v) {
+  S.bet = Math.max(100, Math.min(Math.round(v), Math.max(100, table.max)));
+  $('#bet').value = S.bet / 100;
+}
+
+function room(id) {
+  const g = GAMES[id];
+  S.game = id;
+  view.innerHTML = `<div class="room"><div class="head"><a class="back" href="#lobby" aria-label="Back to the lobby">←</a><h1>${g.name}</h1></div><div id="game"></div>
+    <details><summary>Rules and payouts</summary><ul>${g.rules.map(r => `<li>${r}</li>`).join('')}</ul></details></div>`;
+  const el = $('#game'), act = g.play(el, table);
+  let fresh = false;
+  el.onclick = async e => {
+    const b = e.target.closest('button');
+    if (!b || S.busy) return;
+    if (b.dataset.chip) {
+      if ($('#bet')) { setBet((fresh ? S.bet : 0) + +b.dataset.chip); fresh = true; }
+      else { S.chip = +b.dataset.chip; for (const c of el.querySelectorAll('.chip')) { const on = c === b; c.classList.toggle('on', on); c.setAttribute('aria-pressed', on); } }
+      return;
+    }
+    if (b.dataset.bet) { fresh = true; return setBet({ half: S.bet / 2, double: S.bet * 2, max: table.max }[b.dataset.bet]); }
+    if (!b.dataset.a) return;
+    S.busy = true;
+    el.setAttribute('aria-busy', 'true');
+    try { await act(b.dataset.a, b); } finally { S.busy = false; fresh = false; el.removeAttribute('aria-busy'); if (S.next) table.commit(); }
+  };
+  el.onchange = e => { if (e.target.id === 'bet') { const v = parseFloat(e.target.value.replace(/[$,\s]/g, '')); setBet(Number.isFinite(v) ? v * 100 : S.bet); fresh = true; } };
+  el.onkeydown = e => { if (e.target.id === 'bet' && e.key === 'Enter') { e.target.blur(); el.querySelector('[data-a=go]')?.click(); } };
+}
+
+function show() {
+  if (S.next) { S.me = S.next; S.next = null; }
+  top();
+  const id = location.hash.slice(1);
+  S.game = null;
+  if (!S.me) return welcome();
+  if (Object.hasOwn(GAMES, id) && !S.me.bust && (!S.me.table || S.me.table.game === id)) return room(id);
+  if (Object.hasOwn(GAMES, id) && S.me.table) toast('Finish your open round first.');
+  lobby();
+  loadBoard();
+}
+addEventListener('hashchange', () => { show(); scrollTo(0, 0); });
+
+const [first] = await Promise.all([api('me'), loadBoard()]);
+S.me = first.me ?? null;
+if (first.error) toast(first.error);
+show();

@@ -1,0 +1,101 @@
+import { nameProblem } from './names.ts';
+import { nextReset, sha256, today } from './util.ts';
+import type { House } from './house.ts';
+import type { Player } from './player.ts';
+
+export { House } from './house.ts';
+export { Player } from './player.ts';
+
+export interface Env {
+  PLAYER: DurableObjectNamespace<Player>;
+  HOUSE: DurableObjectNamespace<House>;
+  ASSETS: Fetcher;
+  MAX_SIGNUPS_PER_IP: string;
+  X_API_KEY?: string;
+  X_API_SECRET?: string;
+  X_ACCESS_TOKEN?: string;
+  X_ACCESS_SECRET?: string;
+  X_API_BASE?: string;
+}
+
+const COOKIE = 'casino';
+const json = (body: unknown, status = 200, headers: HeadersInit = {}) =>
+  Response.json(body, { status, headers: { 'cache-control': 'no-store', ...headers } });
+const fail = (status: number, error: string) => json({ error }, status);
+
+/** The cookie is "username.token". The username only picks the object; the token proves who it is. */
+function session(req: Request) {
+  const m = req.headers.get('cookie')?.match(/(?:^|;\s*)casino=([A-Za-z0-9_]{3,16})\.([0-9a-f]{48})(?:;|$)/);
+  return m ? { username: m[1], token: m[2] } : null;
+}
+const cookie = (value: string, url: URL, age: number) =>
+  `${COOKIE}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${age}${url.protocol === 'https:' ? '; Secure' : ''}`;
+
+async function api(req: Request, env: Env, url: URL): Promise<Response> {
+  const player = (name: string) => env.PLAYER.getByName(name.toLowerCase());
+  const house = env.HOUSE.getByName('house');
+  const s = session(req);
+  const clock = () => ({ now: Date.now(), resetsAt: nextReset() });
+  const route = `${req.method} ${url.pathname}`;
+
+  if (route === 'GET /api/me') return json({ me: s && (await player(s.username).me(s.token)), ...clock() });
+  if (route === 'GET /api/leaderboard') return json({ ...(await house.leaderboard(s?.username ?? null)), ...clock() });
+  if (req.method !== 'POST') return fail(404, 'Not found.');
+
+  // Only our own pages may send changes.
+  const origin = req.headers.get('origin');
+  if ((origin && origin !== url.origin) || !req.headers.get('content-type')?.startsWith('application/json')) return fail(403, 'Request refused.');
+  const text = await req.text();
+  if (text.length > 10_000) return fail(413, 'Request too large.');
+  let body: any;
+  try { body = JSON.parse(text); } catch { return fail(400, 'Request not understood.'); }
+  if (!body || typeof body !== 'object') return fail(400, 'Request not understood.');
+
+  switch (url.pathname) {
+    case '/api/signup':
+    case '/api/login': {
+      const { username, password } = body;
+      const isNew = url.pathname === '/api/signup';
+      if (isNew) {
+        const problem = nameProblem(username);
+        if (problem) return fail(400, problem);
+        if (typeof password !== 'string' || password.length < 8 || password.length > 200) return fail(400, 'Passwords need at least 8 characters.');
+        if (await player(username).exists()) return fail(409, 'That username is taken.');
+        const ip = await sha256(today() + (req.headers.get('cf-connecting-ip') ?? 'local'));
+        if (!(await house.allowSignup(ip, Number(env.MAX_SIGNUPS_PER_IP) || 3))) return fail(429, 'Too many new accounts from your connection today. Try again after the reset.');
+      } else if (typeof username !== 'string' || !/^[A-Za-z0-9_]{3,16}$/.test(username) || typeof password !== 'string' || password.length > 200) {
+        return fail(401, 'That username and password do not match.');
+      }
+      const stub = player(username);
+      const r = isNew ? await stub.signup(username, password) : await stub.login(password);
+      if (!r.ok) return fail(r.status, r.error);
+      const me = (await stub.me(r.token))!;
+      return json({ me, ...clock() }, 200, { 'set-cookie': cookie(`${me.username}.${r.token}`, url, 60 * 60 * 24 * 90) });
+    }
+    case '/api/logout':
+      if (s) await player(s.username).logout(s.token);
+      return json({ ok: true }, 200, { 'set-cookie': cookie('', url, 0) });
+    case '/api/play': {
+      if (!s) return fail(401, 'Please sign in again.');
+      const r = await player(s.username).play(s.token, body);
+      return r.ok ? json({ ...JSON.parse(r.json), ...clock() }) : fail(r.status, r.error);
+    }
+  }
+  return fail(404, 'Not found.');
+}
+
+export default {
+  async fetch(req, env) {
+    const url = new URL(req.url);
+    if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
+    try {
+      return await api(req, env, url);
+    } catch (e) {
+      console.error(e);
+      return fail(500, 'Something went wrong. Your balance is safe. Please try again.');
+    }
+  },
+  async scheduled(_event, env) {
+    await env.HOUSE.getByName('house').closeDays();
+  },
+} satisfies ExportedHandler<Env>;

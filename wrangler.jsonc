@@ -1,0 +1,23 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "casino-night",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+  "durable_objects": {
+    "bindings": [
+      { "name": "PLAYER", "class_name": "Player" },
+      { "name": "HOUSE", "class_name": "House" }
+    ]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Player", "House"] }],
+  // Minute 1, 11, 21... of every hour (UTC). The 00:01 run closes the day and posts the winner;
+  // the rest only retry a post that X did not accept.
+  "triggers": { "crons": ["1-59/10 * * * *"] },
+  "vars": {
+    // New accounts allowed per IP address per day. Stops bankrupt players simply signing up again.
+    "MAX_SIGNUPS_PER_IP": "3"
+  },
+  "observability": { "enabled": true }
+  // Secrets, set with `wrangler secret put`: X_API_KEY, X_API_SECRET, X_ACCESS_TOKEN, X_ACCESS_SECRET
+}
