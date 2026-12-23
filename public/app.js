@@ -2,11 +2,12 @@ import { POSTER, SCENES } from './art.js';
 import { PARTS, avatarSvg, randomAvatar, setPart } from './avatar.js';
 import { GAMES, usd } from './games.js';
 import { helpHtml } from './help.js';
+import { joinTable, newTableId, tableCard } from './table.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const view = $('#view');
-const S = { me: null, next: null, resetsAt: 0, skew: 0, bet: 1000, chip: 500, board: null, busy: false, game: null };
+const S = { me: null, next: null, resetsAt: 0, skew: 0, bet: 1000, chip: 500, board: null, busy: false, game: null, party: null };
 
 /* ---------- Server ---------- */
 async function api(path, body) {
@@ -165,7 +166,7 @@ const table = {
       <div class="acts"><button class="btn go" data-a="go" ${max < 100 ? 'disabled' : ''}>${label}</button></div></div>`;
   },
   async send(move) {
-    const r = await api('play', { game: S.game, ...move });
+    const r = await api('play', { game: S.game, ...(S.party ? { shared: true } : {}), ...move });
     if (r.error) {
       toast(r.error);
       if (r.status === 401) { S.me = null; show(); }
@@ -177,28 +178,62 @@ const table = {
     S.me = { ...r.me, balance: r.round ? S.me.balance - r.round.staked * (S.me.table ? 0 : 1) : r.me.balance };
     if (S.me.balance < 0) S.me.balance = r.me.balance;
     top();
+    if (S.party) setTimeout(reveal, 50);
     return r;
   },
   commit() {
     if (S.next) S.me = S.next;
     S.next = null;
     top();
+    S.party?.draw();
     if (S.me.bust && $('#game')) setTimeout(() => { if (S.me?.bust && S.game) location.hash = 'lobby'; }, 2600);
     // Refresh the bet controls, whose limits depend on the balance.
     const old = $('#bet');
     if (old) { const go = $('#game [data-a=go]'), box = document.createElement('div'); box.innerHTML = table.bets(esc(go.textContent), S.game === 'holdem' ? 3 : 1); old.closest('.controls').replaceWith(box.firstChild); }
   },
 };
+/** The seats take up room on a phone, so a round scrolls them away if its cards would end up behind the buttons. */
+function reveal() {
+  const felt = $('#game .felt')?.getBoundingClientRect(), dock = $('#game > .controls, #game > .dock')?.getBoundingClientRect();
+  if (!felt || !dock || ['roulette', 'craps', 'plinko'].includes(S.game)) return; // these scroll to their own wheel, dice or ball
+  const by = Math.min(felt.bottom - dock.top + 8, felt.top - 68);
+  if (by > 0) scrollBy({ top: by, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+}
 function setBet(v) {
   S.bet = Math.max(100, Math.min(Math.round(v), Math.max(100, table.max)));
   $('#bet').value = S.bet / 100;
 }
 
-function room(id) {
+/* ---------- Choosing a seat ---------- */
+let pickTimer;
+function picker(id) {
+  const g = GAMES[id];
+  view.innerHTML = `<div class="room picker"><div class="head"><a class="back" href="#lobby" aria-label="Back to the lobby">←</a><h1>${g.name}</h1></div>
+    ${S.me.table ? '<p class="notice">Your open round is waiting. Take any seat to finish it.</p>' : ''}
+    <div class="ways"><a class="way" href="#${id}/alone"><b>Sit alone</b>Just you and the house</a>
+      <a class="way" href="#${id}/${newTableId()}"><b>Start a shared table</b>Up to 5 players, with a chat</a></div>
+    <h2>Tables in session</h2><div id="tables" aria-live="polite"><p>Looking for tables…</p></div></div>`;
+  let last = '';
+  const load = async () => {
+    const r = await api('tables?game=' + id), el = $('#tables');
+    if (!el || location.hash !== '#' + id) return;
+    if (r.status === 401) { S.me = null; return show(); }
+    const html = r.error ? `<p>${esc(r.error)}</p>` : (r.tables.map(t => tableCard(id, t, today())).join('') || `<p>${r.full ? '' : 'Nobody is at a shared table right now. Start one and others can join you.'}</p>`)
+      + (r.full ? `<p>${r.full === 1 ? '1 table is' : r.full + ' tables are'} full.</p>` : '');
+    if (html !== last) el.innerHTML = last = html; // left alone when nothing changed, so a tap never misses
+  };
+  load();
+  pickTimer = setInterval(() => { if (!document.hidden) load(); }, 4000);
+}
+/** The server's date, which is what the daily money belongs to. */
+const today = () => new Date(Date.now() + S.skew).toISOString().slice(0, 10);
+
+function room(id, seat) {
   const g = GAMES[id];
   S.game = id;
-  view.innerHTML = `<div class="room"><div class="head"><a class="back" href="#lobby" aria-label="Back to the lobby">←</a><h1>${g.name}</h1><button class="btn quiet" id="how">How to play</button></div><div id="game"></div></div>
-    <dialog id="help" aria-labelledby="help-title">${helpHtml(id, g.name)}</dialog>`;
+  view.innerHTML = `<div class="room"><div class="head"><a class="back" href="#${seat ? id : 'lobby'}" aria-label="${seat ? 'Leave this table' : 'Back to the lobby'}">←</a><h1>${g.name}</h1><button class="btn quiet" id="how">How to play</button></div>${S.party ? '<div id="party"></div>' : ''}<div id="game"></div></div>
+    <dialog id="help" aria-labelledby="help-title">${helpHtml(id, g.name)}</dialog>${S.party ? '<dialog id="chat" aria-label="Players and chat"></dialog>' : ''}`;
+  S.party?.mount();
   // The instructions lie over the table without touching it, so an open hand is just as it was.
   const help = $('#help');
   $('#how').onclick = () => { help.showModal(); help.querySelector('.hbody').scrollTop = 0; };
@@ -226,20 +261,39 @@ function room(id) {
 function show() {
   if (S.next) { S.me = S.next; S.next = null; }
   top();
-  const id = location.hash.slice(1);
+  const [id, seat] = location.hash.slice(1).split('/');
   S.game = null;
+  clearInterval(pickTimer);
+  const open = S.me && Object.hasOwn(GAMES, id) && !S.me.bust && (!S.me.table || S.me.table.game === id);
+  const key = open && /^[0-9a-f]{8}$/.test(seat) ? id + '/' + seat : null;
+  if (S.party && S.party.key !== key) { S.party.leave(); S.party = null; }
   if (!S.me) return welcome();
   if (id === 'avatar') return avatarPage();
-  if (Object.hasOwn(GAMES, id) && !S.me.bust && (!S.me.table || S.me.table.game === id)) return room(id);
+  if (open && window.casinoDemo) return room(id);
+  if (open && !key && seat !== 'alone') return picker(id);
+  if (open) {
+    if (key) S.party ??= joinTable({
+      key, me: () => S.me, today,
+      async lost(why) {
+        if (why) { $('dialog[open]')?.close(); toast(why); location.hash = id; return; }
+        const r = await api('me'); // could not get in: find out whether we are still signed in
+        if (r.status === 200) { S.me = r.me; if (!r.me || r.me.bust) show(); }
+      },
+    });
+    return room(id, seat);
+  }
   if (Object.hasOwn(GAMES, id) && S.me.table) toast('Finish your open round first.');
   lobby();
   loadBoard();
 }
 addEventListener('hashchange', () => {
-  // The phone's Back button closes the instructions first, and stays at the table.
-  if ($('#help')?.open && S.game && !S.me?.bust) { $('#help').close(); history.replaceState(null, '', '#' + S.game); return; }
+  // The phone's Back button closes the instructions or the chat first, and stays at the table.
+  const over = $('dialog[open]');
+  if (over && S.game && !S.me?.bust) { over.close(); history.replaceState(null, '', S.at); return; }
+  S.at = location.hash;
   show(); scrollTo(0, 0); });
 
+S.at = location.hash;
 const [first] = await Promise.all([api('me'), loadBoard()]);
 S.me = first.me ?? null;
 if (first.error) toast(first.error);

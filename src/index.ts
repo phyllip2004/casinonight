@@ -1,15 +1,19 @@
 import { connectX } from './connect.ts';
 import { nameProblem } from './names.ts';
+import { TABLE_ID, type Floor } from './floor.ts';
+import { GAMES } from './engine/index.ts';
 import { nextReset, sha256, today } from './util.ts';
 import type { House } from './house.ts';
 import type { Player } from './player.ts';
 
+export { Floor } from './floor.ts';
 export { House } from './house.ts';
 export { Player } from './player.ts';
 
 export interface Env {
   PLAYER: DurableObjectNamespace<Player>;
   HOUSE: DurableObjectNamespace<House>;
+  FLOOR: DurableObjectNamespace<Floor>;
   ASSETS: Fetcher;
   MAX_SIGNUPS_PER_IP: string;
   /** Accounts used for testing. They can play but are never ranked. */
@@ -36,7 +40,7 @@ function session(req: Request) {
 const cookie = (value: string, url: URL, age: number) =>
   `${COOKIE}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${age}${url.protocol === 'https:' ? '; Secure' : ''}`;
 
-async function api(req: Request, env: Env, url: URL): Promise<Response> {
+async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Promise<Response> {
   const player = (name: string) => env.PLAYER.getByName(name.toLowerCase());
   const house = env.HOUSE.getByName('house');
   const s = session(req);
@@ -45,6 +49,20 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
 
   if (route === 'GET /api/me') return json({ me: s && (await player(s.username).me(s.token)), ...clock() });
   if (route === 'GET /api/leaderboard') return json({ ...(await house.leaderboard(s?.username ?? null)), ...clock() });
+  if (route === 'GET /api/tables' || route === 'GET /api/table') {
+    const me = s && (await player(s.username).seat(s.token));
+    if (!me) return fail(401, 'Please sign in again.');
+    const game = url.searchParams.get('game') ?? '';
+    if (!GAMES.includes(game)) return fail(404, 'There is no such game.');
+    const floor = env.FLOOR.getByName(game);
+    if (route === 'GET /api/tables') return json({ ...(await floor.tables()), ...clock() });
+    // Browsers let any site open a socket here with the player's cookie, so the origin has to be ours.
+    if (req.headers.get('upgrade') !== 'websocket' || req.headers.get('origin') !== url.origin) return fail(403, 'Request refused.');
+    const table = url.searchParams.get('table') ?? '';
+    if (!TABLE_ID.test(table)) return fail(400, 'That is not a table.');
+    if (me.bust) return fail(403, 'You are out for today.');
+    return floor.fetch('https://floor/', { headers: { upgrade: 'websocket', 'x-seat': encodeURIComponent(JSON.stringify({ ...me, table })) } });
+  }
   if (req.method !== 'POST') return fail(404, 'Not found.');
 
   // Only our own pages may send changes.
@@ -88,19 +106,23 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     case '/api/play': {
       if (!s) return fail(401, 'Please sign in again.');
       const r = await player(s.username).play(s.token, body);
-      return r.ok ? json({ ...JSON.parse(r.json), ...clock() }) : fail(r.status, r.error);
+      if (!r.ok) return fail(r.status, r.error);
+      const out = JSON.parse(r.json);
+      // Others at a shared table see the new balance. If that fails, the bet still stands.
+      if (body.shared === true) ctx.waitUntil(env.FLOOR.getByName(body.game).update(out.me.username, out.me.balance, today()).catch(e => console.error(e)));
+      return json({ ...out, ...clock() });
     }
   }
   return fail(404, 'Not found.');
 }
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const url = new URL(req.url);
     if (req.method === 'GET' && /^\/connect-x(\/|$)/.test(url.pathname)) return connectX(req, env, url);
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
     try {
-      return await api(req, env, url);
+      return await api(req, env, url, ctx);
     } catch (e) {
       console.error(e);
       return fail(500, 'Something went wrong. Your balance is safe. Please try again.');

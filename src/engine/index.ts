@@ -9,6 +9,8 @@ const games: Record<string, (d: Day, req: any, rand: Rand) => Round | null> = {
   slots, roulette, baccarat, plinko, blackjack, videopoker: videoPoker, holdem, craps,
 };
 
+export const GAMES = Object.keys(games);
+
 /** Applies one move to a copy of the day, so a rejected move changes nothing. */
 export function play(day: Day, req: any, rand: Rand): { day: Day; round: Round | null } {
   const name = req?.game;

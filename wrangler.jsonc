@@ -7,10 +7,11 @@
   "durable_objects": {
     "bindings": [
       { "name": "PLAYER", "class_name": "Player" },
-      { "name": "HOUSE", "class_name": "House" }
+      { "name": "HOUSE", "class_name": "House" },
+      { "name": "FLOOR", "class_name": "Floor" }
     ]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Player", "House"] }],
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Player", "House"] }, { "tag": "v2", "new_sqlite_classes": ["Floor"] }],
   // Minute 1, 11, 21... of every hour (UTC). The 00:01 run closes the day and posts the winner;
   // the rest only retry a post that X did not accept.
   "triggers": { "crons": ["1-59/10 * * * *"] },

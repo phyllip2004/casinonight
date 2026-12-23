@@ -1,6 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import { defaultAvatar, validAvatar } from '../public/avatar.js';
-import { type Day, GameError, newDay, play, publicDay } from './engine/index.ts';
+import { type Day, GameError, isBust, newDay, play, publicDay } from './engine/index.ts';
 import type { Env } from './index.ts';
 import { randomHex, secureRand, sha256, today } from './util.ts';
 
@@ -72,6 +72,12 @@ export class Player extends DurableObject<Env> {
   async me(token: string) {
     const a = await this.account(token);
     return a && { username: a.username, avatar: this.avatar(a), ...publicDay(this.day()) };
+  }
+
+  /** What others at a shared table may see. */
+  async seat(token: string) {
+    const a = await this.account(token), d = this.day();
+    return a && { username: a.username, avatar: this.avatar(a), balance: d.balance, day: d.day, bust: isBust(d) };
   }
 
   private avatar(a: Account) { return this.kv.get<string>('avatar') ?? defaultAvatar(a.username); }
