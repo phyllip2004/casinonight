@@ -2,7 +2,7 @@ import { createExecutionContext, createScheduledController, env, runDurableObjec
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import worker, { type Env } from '../src/index.ts';
 import { nameProblem } from '../src/names.ts';
-import { oauthHeader, winnerText } from '../src/x.ts';
+import { winnerText } from '../src/x.ts';
 import { today } from '../src/util.ts';
 
 const E = env as unknown as Env;
@@ -87,23 +87,56 @@ describe('play', () => {
 });
 
 describe('the daily close', () => {
-  it('names the winner, erases scores, and posts to X once even after a failure', async () => {
+  /** Stands in for X. Each refresh token works once, as on the real service. */
+  function fakeX(username = 'owner') {
+    const x = { valid: 'r0', access: 'a0', n: 0, posts: [] as string[], refreshes: 0, down: 0 };
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input: any, init: any) => {
+      const path = String(input).replace('https://x.test', '');
+      const auth = init.headers.authorization;
+      if (path === '/2/oauth2/token') {
+        const p = new URLSearchParams(init.body);
+        if (auth !== 'Basic ' + btoa('id:secret')) return new Response('bad client', { status: 401 });
+        if (p.get('grant_type') === 'refresh_token') {
+          if (p.get('refresh_token') !== x.valid) return Response.json({ error: 'invalid_request' }, { status: 400 });
+          x.refreshes++;
+        } else if (p.get('code') !== 'good' || !p.get('code_verifier') || p.get('redirect_uri') !== 'https://casino.test/connect-x/callback') return new Response('bad code', { status: 400 });
+        x.n++; x.valid = 'r' + x.n; x.access = 'a' + x.n;
+        return Response.json({ access_token: x.access, refresh_token: x.valid, expires_in: 7200 });
+      }
+      if (auth !== 'Bearer ' + x.access) return new Response('unauthorized', { status: 401 });
+      if (path === '/2/users/me') return Response.json({ data: { username } });
+      if (x.down-- > 0) return new Response('down', { status: 503 });
+      x.posts.push(JSON.parse(init.body).text);
+      return Response.json({ data: { id: '42', text: '' } }, { status: 201 });
+    });
+    return x;
+  }
+  const get = (path: string, cookie = '') => worker.fetch!(new Request('https://casino.test' + path, { headers: { cookie } }) as any, E, createExecutionContext());
+  async function connect(code = 'good') {
+    const start = await get('/connect-x/start');
+    const to = new URL(start.headers.get('location')!);
+    const jar = start.headers.get('set-cookie')!.split(';')[0];
+    return { to, jar, done: await get(`/connect-x/callback?code=${code}&state=${to.searchParams.get('state')}`, jar) };
+  }
+  const reset = () => runInDurableObject(house(), (_o, s) => { s.storage.kv.delete('x'); s.storage.sql.exec('DELETE FROM winners'); s.storage.sql.exec('DELETE FROM scores'); });
+  const expire = () => runInDurableObject(house(), (_o, s) => { s.storage.kv.put('x', { ...s.storage.kv.get<any>('x'), expires: 0 }); });
+
+  it('names the winner, erases scores, and posts once even after a failure', async () => {
+    await reset();
+    const x = fakeX();
+    await connect();
     await house().report(yesterday, 'Runner', 900_00, 1);
     await house().report(yesterday, 'Champ', 12_340_50, 2);
     await house().report(yesterday, 'TiedLater', 12_340_50, 3);
+    await house().report(yesterday, 'robot', 99_999_00, 3);
     await house().report(today(), 'Early', 700_00, 4);
-    const sent: { url: string; auth: string; text: string }[] = [];
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url: any, init: any) => {
-      sent.push({ url: String(url), auth: init.headers.authorization, text: JSON.parse(init.body).text });
-      return sent.length === 1 ? new Response('down', { status: 503 }) : Response.json({ data: { id: '42', text: '' } }, { status: 201 });
-    });
-    // The spy is only visible if the object runs in this isolate, so call it through the scheduled handler.
+    await expire();
+    x.down = 1;
     await cron(); await cron(); await cron();
-    expect(sent).toHaveLength(2);
-    expect(sent[1].url).toBe('https://x.test/2/tweets');
-    expect(sent[1].auth).toMatch(/^OAuth oauth_consumer_key="k"/);
-    expect(sent[1].text).toContain('Champ');
-    expect(sent[1].text).toContain('Earned $11,840.50');
+    expect(x.posts).toHaveLength(1);
+    expect(x.posts[0]).toContain('Champ');
+    expect(x.posts[0]).toContain('Earned $11,840.50');
+    expect(x.refreshes).toBe(1);
     const board = (await call('/api/leaderboard')).data;
     expect(board.champion).toMatchObject({ username: 'Champ', profit: 11_840_50 });
     expect(board.top).toContainEqual({ username: 'Early', balance: 700_00 });
@@ -111,16 +144,58 @@ describe('the daily close', () => {
     const left = await runInDurableObject(house(), (_o, s) => s.storage.sql.exec('SELECT * FROM scores WHERE day < ?', today()).toArray());
     expect(left).toEqual([]);
   });
+
+  it('keeps each replacement refresh token, day after day', async () => {
+    await reset();
+    const x = fakeX();
+    await connect();
+    for (let i = 1; i <= 3; i++) {
+      await runInDurableObject(house(), (_o, s) => { s.storage.sql.exec('DELETE FROM winners'); });
+      await house().report(yesterday, 'Champ' + i, 600_00, i);
+      await expire();
+      await cron();
+    }
+    expect(x.posts).toHaveLength(3);
+    expect(x.refreshes).toBe(3);
+  });
+
+  it('holds the winner when X drops the sign-in, and posts after reconnecting', async () => {
+    await reset();
+    const x = fakeX();
+    await connect();
+    await house().report(yesterday, 'Champ', 600_00, 1);
+    await expire();
+    x.valid = 'revoked';
+    await cron(); await cron();
+    expect(x.posts).toHaveLength(0);
+    expect(await (await get('/connect-x')).text()).toContain('Sign in to X');
+    await connect();
+    await cron();
+    expect(x.posts).toHaveLength(1);
+  });
+
+  it('asks X for the right permissions and refuses anyone but the owner', async () => {
+    await reset();
+    fakeX('stranger');
+    const { to, done } = await connect();
+    expect(to.origin + to.pathname).toBe('https://x.com/i/oauth2/authorize');
+    expect(to.searchParams.get('scope')).toBe('tweet.read users.read tweet.write offline.access');
+    expect(to.searchParams.get('code_challenge_method')).toBe('S256');
+    expect(done.status).toBe(403);
+    expect(await house().xConnected()).toBe(false);
+  });
+
+  it('refuses a callback that this browser did not start', async () => {
+    await reset();
+    fakeX();
+    const { jar } = await connect('bad');
+    expect((await get('/connect-x/callback?code=good&state=' + '0'.repeat(32), jar)).status).toBe(400);
+    expect((await get('/connect-x/callback?code=good&state=' + '0'.repeat(32))).status).toBe(400);
+    expect(await house().xConnected()).toBe(false);
+  });
 });
 
-describe('X', () => {
-  it("signs requests as in X's published example", async () => {
-    const h = await oauthHeader('POST', 'https://api.twitter.com/1.1/statuses/update.json', {
-      key: 'xvz1evFS4wEEPTGEFPHBog', secret: 'kAcSOqF21Fu85e7zjz7ZN2U4ZRhfV3WpwPAoE3Z7kBw',
-      token: '370773112-GmHxMAgYyLbNEtIKZeRNFsMKPR9EyMZeS9weJAEb', tokenSecret: 'LswwdoUaIvS8ltyTt5jkRh4J50vUPVVHtR2YPi5kE',
-    }, 'kYjzVBB8Y0ZFabxSWbWovY3uYSQ2pTgmZeNu2VS4cg', '1318622958', { status: 'Hello Ladies + Gentlemen, a signed OAuth request!', include_entities: 'true' });
-    expect(h).toContain('oauth_signature="hCtSmYh%2BiHYCEqBWrE7C7hYmtUk%3D"');
-  });
+describe('the winner post', () => {
   it('fits in 280 characters and reads well when nobody wins', () => {
     const w = { day: '2026-12-23', username: 'W'.repeat(16), balance: 123_456_789_012_34, players: 1_234_567 };
     expect(winnerText(w).length).toBeLessThan(275);

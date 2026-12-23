@@ -2,7 +2,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { START } from './engine/index.ts';
 import type { Env } from './index.ts';
 import { today } from './util.ts';
-import { type XKeys, postToX, winnerText } from './x.ts';
+import { NotConnected, type XTokens, postToX, winnerText, xTokens } from './x.ts';
 
 type WinnerRow = { day: string; username: string; balance: number; players: number; status: string; tries: number };
 const MAX_TRIES = 30;
@@ -11,6 +11,7 @@ const MAX_TRIES = 30;
 export class House extends DurableObject<Env> {
   private sql: SqlStorage;
   private busy = false;
+  private testers: Set<string>;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -21,9 +22,26 @@ export class House extends DurableObject<Env> {
       CREATE TABLE IF NOT EXISTS winners (day TEXT PRIMARY KEY, username TEXT, balance INTEGER, players INTEGER, status TEXT, tries INTEGER DEFAULT 0, post_id TEXT, error TEXT);
       CREATE TABLE IF NOT EXISTS signups (day TEXT, ip TEXT, n INTEGER, PRIMARY KEY (day, ip));
     `);
+    this.testers = new Set((env.TEST_ACCOUNTS ?? '').toLowerCase().split(',').filter(Boolean));
+    for (const name of this.testers) this.sql.exec('DELETE FROM scores WHERE lower(username) = ?', name);
+  }
+
+  async saveX(tokens: XTokens) { this.ctx.storage.kv.put('x', tokens); }
+  async xConnected() { return !!this.ctx.storage.kv.get('x'); }
+
+  /** A working access token. The replacement refresh token is saved before anything else can fail. */
+  private async xAccess(): Promise<string> {
+    const saved = this.ctx.storage.kv.get<XTokens>('x');
+    if (!saved) throw new NotConnected('No X account is connected.');
+    if (saved.expires > Date.now() + 60_000) return saved.access;
+    const next = await xTokens(this.env, { grant_type: 'refresh_token', refresh_token: saved.refresh });
+    this.ctx.storage.kv.put('x', next);
+    await this.ctx.storage.sync();
+    return next.access;
   }
 
   async report(day: string, username: string, balance: number, at: number) {
+    if (this.testers.has(username.toLowerCase())) return;
     if (this.sql.exec('SELECT 1 FROM winners WHERE day = ?', day).toArray().length) return; // too late, day closed
     this.sql.exec(
       `INSERT INTO scores VALUES (?, ?, ?, ?) ON CONFLICT DO UPDATE SET balance = excluded.balance, at = excluded.at
@@ -77,18 +95,19 @@ export class House extends DurableObject<Env> {
     try {
       const w = this.sql.exec<WinnerRow>("SELECT * FROM winners WHERE status = 'pending' AND tries < ? ORDER BY day LIMIT 1", MAX_TRIES).toArray()[0];
       if (!w) return;
-      const { X_API_KEY: key, X_API_SECRET: secret, X_ACCESS_TOKEN: token, X_ACCESS_SECRET: tokenSecret } = this.env;
       const text = winnerText(w);
-      if (!key || !secret || !token || !tokenSecret) {
-        console.log({ message: 'X keys are not set, so the winner was not posted', text });
+      if (!this.env.X_CLIENT_ID || !this.env.X_CLIENT_SECRET || !(await this.xConnected())) {
+        console.log({ message: 'No X account is connected, so the winner was not posted. Open /connect-x to connect one.', text });
         return;
       }
       this.sql.exec('UPDATE winners SET tries = tries + 1 WHERE day = ?', w.day);
       try {
-        const id = await postToX(text, { key, secret, token, tokenSecret } satisfies XKeys, this.env.X_API_BASE);
+        const id = await postToX(this.env, text, await this.xAccess());
         this.sql.exec("UPDATE winners SET status = 'posted', post_id = ?, error = NULL WHERE day = ?", id, w.day);
         console.log({ message: 'Posted the winner to X', day: w.day, id });
       } catch (e) {
+        // A refused sign-in will not fix itself: forget it, so /connect-x asks for a new one and the post waits.
+        if (e instanceof NotConnected) this.ctx.storage.kv.delete('x');
         this.sql.exec('UPDATE winners SET error = ? WHERE day = ?', String(e), w.day);
         console.error({ message: 'Posting to X failed, will retry', day: w.day, error: String(e) });
       }

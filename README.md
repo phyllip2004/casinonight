@@ -29,16 +29,11 @@ The app is a small Android shell in `android/` around the same screens as the we
 
 ## Turn on the daily X post
 
-1. In the X developer console, create an app with **Read and write** permission and add credits. X charges per post.
-2. While signed in as the account that should post, generate an access token and secret for the app.
-3. Store the four values:
+1. In the X developer console, open the app's user authentication settings. Choose **Read and write** and the confidential **Web App** type, and add the callback URL `https://your-address/connect-x/callback`. The app also needs credits, because X charges per post.
+2. Add three secrets to the Worker, in the Cloudflare dashboard or with `npx wrangler secret put`: `X_CLIENT_ID` and `X_CLIENT_SECRET` from the app's OAuth 2.0 keys, and `X_USERNAME`, the account that should post.
+3. Open `https://your-address/connect-x` and sign in to X as that account.
 
-       npx wrangler secret put X_API_KEY
-       npx wrangler secret put X_API_SECRET
-       npx wrangler secret put X_ACCESS_TOKEN
-       npx wrangler secret put X_ACCESS_SECRET
-
-Until all four are set, the winner's text is only written to the Worker log. `src/x.ts` holds the wording. The post has no link because X charges much more for posts that contain one.
+The server keeps the sign-in and renews it by itself. If X ever refuses it, the Worker log says so: open `/connect-x` and connect again. A missed winner is still posted if you reconnect the same day. `src/x.ts` holds the wording. The post has no link because X charges much more for posts that contain one.
 
 ## How it works
 

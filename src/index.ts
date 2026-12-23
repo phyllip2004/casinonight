@@ -1,3 +1,4 @@
+import { connectX } from './connect.ts';
 import { nameProblem } from './names.ts';
 import { nextReset, sha256, today } from './util.ts';
 import type { House } from './house.ts';
@@ -11,10 +12,12 @@ export interface Env {
   HOUSE: DurableObjectNamespace<House>;
   ASSETS: Fetcher;
   MAX_SIGNUPS_PER_IP: string;
-  X_API_KEY?: string;
-  X_API_SECRET?: string;
-  X_ACCESS_TOKEN?: string;
-  X_ACCESS_SECRET?: string;
+  /** Accounts used for testing. They can play but are never ranked. */
+  TEST_ACCOUNTS?: string;
+  X_CLIENT_ID?: string;
+  X_CLIENT_SECRET?: string;
+  /** The only X account that may be connected. */
+  X_USERNAME?: string;
   X_API_BASE?: string;
 }
 
@@ -87,6 +90,7 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
+    if (req.method === 'GET' && /^\/connect-x(\/|$)/.test(url.pathname)) return connectX(req, env, url);
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
     try {
       return await api(req, env, url);

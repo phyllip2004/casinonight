@@ -16,8 +16,10 @@
   "triggers": { "crons": ["1-59/10 * * * *"] },
   "vars": {
     // New accounts allowed per IP address per day. Stops bankrupt players simply signing up again.
-    "MAX_SIGNUPS_PER_IP": "3"
+    "MAX_SIGNUPS_PER_IP": "3",
+    // Accounts used to test the live server. They can play but are never ranked.
+    "TEST_ACCOUNTS": "TestPlayer,TestPlayer2"
   },
   "observability": { "enabled": true }
-  // Secrets, set with `wrangler secret put`: X_API_KEY, X_API_SECRET, X_ACCESS_TOKEN, X_ACCESS_SECRET
+  // Secrets: X_CLIENT_ID, X_CLIENT_SECRET, X_USERNAME. See the README.
 }
