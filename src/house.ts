@@ -17,6 +17,8 @@ const PICTURE_TRIES = 2;
 export class House extends DurableObject<Env> {
   private sql: SqlStorage;
   private busy = false;
+  /** The refresh token of the sign-in last used. */
+  private using = '';
   private testers: Set<string>;
 
   constructor(ctx: DurableObjectState, env: Env) {
@@ -42,12 +44,21 @@ export class House extends DurableObject<Env> {
   /** False when X is connected but is known not to have allowed pictures. */
   async xPictures() { const x = this.ctx.storage.kv.get<XTokens>('x'); return !x || !noPictures(x); }
 
+  /** Drops a sign-in that X refused, unless the owner has connected again in the meantime. */
+  private forgetX() {
+    if (this.ctx.storage.kv.get<XTokens>('x')?.refresh === this.using) this.ctx.storage.kv.delete('x');
+  }
+
   /** A working access token. The replacement refresh token is saved before anything else can fail. */
   private async xAccess(renew = false): Promise<string> {
     const saved = this.ctx.storage.kv.get<XTokens>('x');
     if (!saved) throw new NotConnected('No X account is connected.');
+    this.using = saved.refresh;
     if (!renew && saved.expires > Date.now() + 60_000) return saved.access;
     const next = await xTokens(this.env, { grant_type: 'refresh_token', refresh_token: saved.refresh });
+    const current = this.ctx.storage.kv.get<XTokens>('x');
+    if (current && current.refresh !== saved.refresh) { this.using = current.refresh; return current.access; } // connected again meanwhile
+    this.using = next.refresh;
     this.ctx.storage.kv.put('x', next);
     await this.ctx.storage.sync();
     console.log({ message: 'Renewed the X sign-in', granted: next.scope });
@@ -133,7 +144,7 @@ export class House extends DurableObject<Env> {
       const id = await postToX(this.env, testText(row), access, media);
       console.log({ message: 'Test post sent to X', label, id, media });
     } catch (e) {
-      if (e instanceof NotConnected) this.ctx.storage.kv.delete('x');
+      if (e instanceof NotConnected) this.forgetX();
       console.error({ message: 'Test post failed', label, error: String(e) });
     } finally {
       this.busy = false;
@@ -166,7 +177,7 @@ export class House extends DurableObject<Env> {
         console.log({ message: 'Posted the winner to X', day: w.day, id });
       } catch (e) {
         // A refused sign-in will not fix itself: forget it, so /connect-x asks for a new one and the post waits.
-        if (e instanceof NotConnected) this.ctx.storage.kv.delete('x');
+        if (e instanceof NotConnected) this.forgetX();
         this.sql.exec('UPDATE winners SET error = ? WHERE day = ?', String(e), w.day);
         console.error({ message: 'Posting to X failed, will retry', day: w.day, error: String(e) });
       }

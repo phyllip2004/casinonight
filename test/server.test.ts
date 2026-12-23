@@ -123,11 +123,12 @@ describe('play', () => {
 describe('the daily close', () => {
   /** Stands in for X. Each refresh token works once, as on the real service. */
   function fakeX(username = 'owner') {
-    const x = { valid: 'r0', access: 'a0', n: 0, posts: [] as string[], refreshes: 0, down: 0, pictures: [] as Uint8Array[], pictureDown: 0, attached: [] as unknown[], scope: 'offline.access tweet.write media users.read tweet.read', steps: [] as string[] };
+    const x = { valid: 'r0', access: 'a0', n: 0, posts: [] as string[], refreshes: 0, down: 0, pictures: [] as Uint8Array[], pictureDown: 0, attached: [] as unknown[], scope: 'offline.access tweet.write media users.read tweet.read', steps: [] as string[], meanwhile: async () => {} };
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input: any, init: any) => {
       const path = String(input).replace('https://x.test', '');
       const auth = init.headers.authorization;
       if (path === '/2/oauth2/token') {
+        await x.meanwhile();
         const p = new URLSearchParams(init.body);
         if (auth !== 'Basic ' + btoa('id:secret')) return new Response('bad client', { status: 401 });
         if (p.get('grant_type') === 'refresh_token') {
@@ -219,6 +220,19 @@ describe('the daily close', () => {
     expect(x.steps).toEqual(['initialize', '7/append', '7/finalize']);
     expect(x.pictures).toHaveLength(1);
     expect(x.attached).toEqual(['7']);
+  });
+
+  it('keeps a new sign-in that arrives while X is refusing the old one', async () => {
+    await reset();
+    const x = fakeX();
+    await connect();
+    await house().report(yesterday, 'Champ', 600_00, 1);
+    await expire();
+    x.valid = 'revoked';
+    const fresh = { access: 'new', refresh: 'new', expires: Date.now() + 7_200_000 };
+    x.meanwhile = () => runInDurableObject(house(), (_o, s) => { s.storage.kv.put('x', fresh); });
+    await cron();
+    expect(await runInDurableObject(house(), (_o, s) => s.storage.kv.get('x'))).toEqual(fresh);
   });
 
   it('says so when X grants a sign-in without pictures', async () => {
