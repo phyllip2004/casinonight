@@ -4,7 +4,7 @@ import { START } from './engine/index.ts';
 import type { Env } from './index.ts';
 import { winnerPicture } from './picture.ts';
 import { today } from './util.ts';
-import { NotConnected, type XTokens, postToX, uploadToX, winnerText, xTokens } from './x.ts';
+import { NotConnected, type XTokens, postToX, testText, uploadToX, winnerText, xTokens } from './x.ts';
 
 type WinnerRow = { day: string; username: string; balance: number; players: number; status: string; tries: number; avatar: string | null };
 type Ranked = { username: string; balance: number; avatar: string | null };
@@ -104,6 +104,37 @@ export class House extends DurableObject<Env> {
       this.sql.exec("UPDATE winners SET status = 'expired' WHERE status = 'pending' AND day < ?", today(Date.now() - 86_400_000));
     });
     await this.announce();
+    await this.testPost();
+  }
+
+  /**
+   * Sends the one-time test post named in TEST_POST ("label:username"), if there is one. Each label is tried once,
+   * and only a deploy can set it. The picture is required, and scores and winners are only read.
+   */
+  private async testPost() {
+    const [label, username] = (this.env.TEST_POST ?? '').split(':');
+    if (!label || !username || this.busy || this.ctx.storage.kv.get('test-post') === label) return;
+    this.busy = true;
+    try {
+      const day = today();
+      const row = this.sql.exec<Ranked>('SELECT username, balance, avatar FROM scores WHERE day = ? AND lower(username) = lower(?)', day, username).toArray()[0];
+      if (!row || !(await this.xConnected())) {
+        console.log({ message: 'Test post is waiting', label, ranked: !!row });
+        return;
+      }
+      // Marked first, so that no failure can ever send it twice.
+      this.ctx.storage.kv.put('test-post', label);
+      await this.ctx.storage.sync();
+      const access = await this.xAccess();
+      const media = await uploadToX(this.env, await winnerPicture({ ...withFace(row), day, players: 1 }, 'Test, not a winner'), access);
+      const id = await postToX(this.env, testText(row), access, media);
+      console.log({ message: 'Test post sent to X', label, id, media });
+    } catch (e) {
+      if (e instanceof NotConnected) this.ctx.storage.kv.delete('x');
+      console.error({ message: 'Test post failed', label, error: String(e) });
+    } finally {
+      this.busy = false;
+    }
   }
 
   private async announce() {

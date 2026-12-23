@@ -14,6 +14,8 @@ export interface Env {
   MAX_SIGNUPS_PER_IP: string;
   /** Accounts used for testing. They can play but are never ranked. */
   TEST_ACCOUNTS?: string;
+  /** "label:username" sends one test post to X showing that player. A new label sends another. */
+  TEST_POST?: string;
   X_CLIENT_ID?: string;
   X_CLIENT_SECRET?: string;
   /** The only X account that may be connected. */

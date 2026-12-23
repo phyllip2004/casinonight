@@ -109,8 +109,8 @@ const circle = (x: number, y: number, r: number) => {
   return `M${x + r} ${y}C${x + r} ${y + k} ${x + k} ${y + r} ${x} ${y + r}C${x - k} ${y + r} ${x - r} ${y + k} ${x - r} ${y}C${x - r} ${y - k} ${x - k} ${y - r} ${x} ${y - r}C${x + k} ${y - r} ${x + r} ${y - k} ${x + r} ${y}Z`;
 };
 
-/** The 1200 by 675 picture that goes with the daily post. */
-export function winnerPicture(r: Result & { avatar: string }): Promise<Uint8Array> {
+/** The 1200 by 675 picture that goes with the daily post. `title` replaces the line above the name. */
+export function winnerPicture(r: Result & { avatar: string }, title?: string): Promise<Uint8Array> {
   const c = new Canvas(1200, 675), profit = r.balance - START, won = profit > 0;
   c.fill('#0d6b4f', 'M0 0L1200 0L1200 675L0 675Z');
   c.fill('#094a38', 'M0 575L1200 575L1200 675L0 675Z');
@@ -126,7 +126,7 @@ export function winnerPicture(r: Result & { avatar: string }): Promise<Uint8Arra
   c.fill('#fff3d6', circle(x, y, 218));
   for (const [color, path] of avatarShapes(r.avatar)) c.fill(color, path, 2.1, x - 210, y - 210, [x, y, 207]);
 
-  c.text(won ? 'Winner of the day' : 'The house won. Closest', 640, 170, 40, '#fff3d6', 500);
+  c.text(title ?? (won ? 'Winner of the day' : 'The house won. Closest'), 640, 170, 40, '#fff3d6', 500);
   c.text(r.username, 640, 268, 92, '#ffffff', 510);
   c.text(won ? `+${money(profit)}` : money(r.balance), 636, 420, 150, '#ffc93c', 514);
   c.text(won ? `${money(START)} to ${money(r.balance)}` : `Started with ${money(START)}`, 640, 492, 40, '#fff3d6', 510);

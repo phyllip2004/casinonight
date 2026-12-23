@@ -17,6 +17,9 @@ export function winnerText({ day, username, balance, players }: Result): string 
   return `🏆 Casino Night winner for ${date}: ${username}\n\nEarned ${money(profit)}, turning ${money(START)} into ${money(balance)} and beating the board of ${field}.\n\nThe tables just reset. Everyone starts again with ${money(START)}.`;
 }
 
+export const testText = ({ username, balance }: { username: string; balance: number }) =>
+  `🎰 Casino Night test post, not a result.\n\nChecking that player avatars show up. This is ${username}, with ${money(balance)} so far today.\n\nThe real winner is announced just after midnight UTC.`;
+
 export const SCOPES = 'tweet.read users.read tweet.write media.write offline.access';
 export interface XTokens { access: string; refresh: string; expires: number }
 

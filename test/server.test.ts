@@ -241,6 +241,29 @@ describe('the daily close', () => {
     expect(await house().xConnected()).toBe(false);
   });
 
+  it('sends a requested test post once, with the picture, and leaves scores and winners alone', async () => {
+    await reset();
+    const x = fakeX();
+    await connect();
+    const ask = (label: string) => runInDurableObject(house(), (o: any) => { o.env = { ...o.env, TEST_POST: label + ':tester_one' }; });
+    await house().report(today(), 'Tester_One', 600_00, 1);
+    const before = await house().leaderboard(null);
+    await ask('a');
+    await house().closeDays();
+    await house().closeDays();
+    expect(x.posts).toHaveLength(1);
+    expect(x.posts[0]).toContain('test post, not a result');
+    expect(x.attached).toEqual(['m1']);
+    expect(await house().leaderboard(null)).toEqual(before);
+    // A refused picture means no post at all, and no second try.
+    x.pictureDown = 1;
+    await ask('b');
+    await house().closeDays();
+    await house().closeDays();
+    expect(x.posts).toHaveLength(1);
+    await ask('');
+  });
+
   it('refuses a callback that this browser did not start', async () => {
     await reset();
     fakeX();
