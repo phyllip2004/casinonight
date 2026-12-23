@@ -1,6 +1,6 @@
 import { connectX } from './connect.ts';
 import { nameProblem } from './names.ts';
-import { TABLE_ID, type Floor } from './floor.ts';
+import { TABLE_ID, type Floor, type Seat } from './floor.ts';
 import { GAMES } from './engine/index.ts';
 import { nextReset, sha256, today } from './util.ts';
 import type { House } from './house.ts';
@@ -40,6 +40,17 @@ function session(req: Request) {
 const cookie = (value: string, url: URL, age: number) =>
   `${COOKIE}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${age}${url.protocol === 'https:' ? '; Secure' : ''}`;
 
+/** Open tables in every game, fullest first. Kept for a moment, because every lobby asks again and again. */
+let seen = { at: 0, tables: [] as { game: string; id: string; seats: Seat[] }[], full: 0 };
+async function everyTable(env: Env) {
+  if (Date.now() - seen.at > 2000) {
+    const floors = await Promise.all(GAMES.map(async game => ({ game, ...(await env.FLOOR.getByName(game).tables()) })));
+    const tables = floors.flatMap(f => f.tables.map(t => ({ game: f.game, id: t.id, seats: t.seats as Seat[] }))).sort((a, b) => b.seats.length - a.seats.length);
+    seen = { at: Date.now(), tables: tables.slice(0, 20), full: floors.reduce((n, f) => n + f.full, 0) };
+  }
+  return { tables: seen.tables, full: seen.full };
+}
+
 async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Promise<Response> {
   const player = (name: string) => env.PLAYER.getByName(name.toLowerCase());
   const house = env.HOUSE.getByName('house');
@@ -53,6 +64,7 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
     const me = s && (await player(s.username).seat(s.token));
     if (!me) return fail(401, 'Please sign in again.');
     const game = url.searchParams.get('game') ?? '';
+    if (route === 'GET /api/tables' && !game) return json({ ...(await everyTable(env)), ...clock() });
     if (!GAMES.includes(game)) return fail(404, 'There is no such game.');
     const floor = env.FLOOR.getByName(game);
     if (route === 'GET /api/tables') return json({ ...(await floor.tables()), ...clock() });

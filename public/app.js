@@ -96,15 +96,61 @@ function welcome() {
     loadBoard();
   };
 }
-const tiles = () => Object.entries(GAMES).map(([id, g]) => `<a class="tile" href="#${S.me ? id : 'lobby'}" style="--c:${g.color}${g.dark ? ';--t:#15241e' : ''}">${SCENES[id]}<div><h3>${g.name}</h3>${g.blurb}</div></a>`).join('');
+const tiles = (shared = false) => Object.entries(GAMES).map(([id, g]) => `<a class="tile" href="#${S.me ? id + (shared ? '/' + newTableId() : '') : 'lobby'}" style="--c:${g.color}${g.dark ? ';--t:#15241e' : ''}">${SCENES[id]}<div><h3>${g.name}</h3>${g.blurb}</div></a>`).join('');
 const bust = () => `<div class="bust"><h2>You are out for today</h2><p>Everyone gets a fresh $500 in</p><b class="clock">${clock()}</b></div>`;
 
 function lobby() {
   const open = S.me.table && GAMES[S.me.table.game];
   view.innerHTML = `<div class="wrap">${S.me.bust ? bust() : ''}${open ? `<p class="notice">You have an open round. <a href="#${S.me.table.game}">Go back to ${open.name.replace(/^[BCV]/, c => c.toLowerCase())}</a> to finish it.</p>` : ''}
-    <div class="lobby"><section><h2>Pick a table</h2><div class="tiles">${tiles()}</div></section><aside id="board">${board()}</aside></div>
+    <div id="jump"></div>
+    <div class="lobby"><section><h2 id="pick">Pick a table</h2><div class="tiles">${tiles()}</div><div id="open-tables"></div></section><aside id="board">${board()}</aside></div>
     <p style="margin-top:24px">Playing as <b>${esc(S.me.username)}</b>. <a href="#avatar">Change your avatar</a>. ${window.casinoDemo ? '' : '<button class="link" id="out-btn">Sign out</button>'}</p></div>`;
+  if (!S.me.bust && !window.casinoDemo) social();
   if ($('#out-btn')) $('#out-btn').onclick = async () => { await api('logout', {}); S.me = null; show(); };
+}
+
+/* ---------- Open tables in every game ---------- */
+function social() {
+  let last = '';
+  const box = $('#jump');
+  /** A player in the middle of a round can only sit at that game. */
+  const find = async () => {
+    const r = await api('tables');
+    return { ...r, tables: (r.tables ?? []).filter(t => !S.me?.table || t.game === S.me.table.game) };
+  };
+  const draw = r => {
+    if (!box.isConnected || r.error) return;
+    const people = r.tables.reduce((n, t) => n + t.seats.length, 0), some = r.tables.length;
+    const html = some
+      ? `<div><b>${people === 1 ? '1 player is' : people + ' players are'} looking for company</b><span>${some === 1 ? '1 open table' : some + ' open tables'} right now</span></div><button class="btn go" id="hop">Jump in</button>`
+      : `<div><b>${r.full ? 'Every shared table is full' : 'No open tables right now'}</b><span>Start one and others can jump in</span></div><button class="btn go" id="begin">Start one</button>`;
+    const cards = some ? `<h2>Open tables</h2>${r.tables.map(t => tableCard(t.game, t, today(), GAMES[t.game].name)).join('')}` : '';
+    if (html + cards === last) return; // left alone when nothing changed, so a tap never misses
+    last = html + cards;
+    box.innerHTML = html;
+    $('#open-tables').innerHTML = cards;
+    if ($('#hop')) $('#hop').onclick = hop;
+    if ($('#begin')) $('#begin').onclick = begin;
+  };
+  /** Looks again first, so the seat is really free, then takes the liveliest table. */
+  const hop = async () => {
+    $('#hop').disabled = true;
+    const r = await find();
+    if (!box.isConnected) return;
+    if (r.error) { $('#hop').disabled = false; return toast(r.error); }
+    const best = r.tables.filter(t => t.seats.length === r.tables[0].seats.length);
+    if (best.length) { const t = best[Math.floor(Math.random() * best.length)]; location.hash = `${t.game}/${t.id}`; }
+    else { toast('That table just closed. You can start a new one.'); draw(r); }
+  };
+  const begin = () => {
+    if (S.me.table) { location.hash = `${S.me.table.game}/${newTableId()}`; return; }
+    $('#pick').textContent = 'Pick a game for your shared table';
+    view.querySelector('.tiles').innerHTML = tiles(true);
+    $('#pick').scrollIntoView({ block: 'start', behavior: 'smooth' });
+  };
+  const load = async () => draw(await find());
+  load();
+  pickTimer = setInterval(() => { if (!document.hidden) load(); }, 5000);
 }
 
 /* ---------- Avatar maker ---------- */

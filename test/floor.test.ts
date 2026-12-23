@@ -71,6 +71,18 @@ describe('shared tables', () => {
     expect(other.said).toEqual([]);
   });
 
+  it('lists open tables from every game together, fullest first', async () => {
+    const [a, b, c] = await Promise.all(['Quin1', 'Rae1', 'Sol1'].map(signup));
+    await sit(a, '33333333', 'craps');
+    await sit(b, '44444444', 'baccarat');
+    await sit(c, '44444444', 'baccarat');
+    await vi.waitFor(async () => {
+      const all = ((await (await send('/api/tables', { headers: { cookie: a } })).json()) as any).tables.filter((t: any) => /^[34]/.test(t.id));
+      expect(all).toMatchObject([{ game: 'baccarat', id: '44444444', seats: [{ username: 'Rae1' }, { username: 'Sol1' }] }, { game: 'craps', id: '33333333', seats: [{ username: 'Quin1' }] }]);
+    }, { timeout: 4000, interval: 300 });
+    expect((await send('/api/tables')).status).toBe(401);
+  });
+
   it('gives each player one seat, so reconnecting never doubles them', async () => {
     const [a, b] = [await signup('Lea1'), await signup('Max1')];
     const watcher = await sit(b, 'eeeeeeee');

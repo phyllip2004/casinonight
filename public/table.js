@@ -12,7 +12,7 @@ const money = (s, today) => (s.day === today ? s.balance : 50000);
 /** Whole dollars, shortened when long, to fit under a face. */
 const brief = c => (c >= 1e8 ? '$' + new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(c / 100) : usd(Math.floor(c / 100) * 100));
 
-export const tableCard = (game, t, today) => `<div class="tcard"><div class="tp">${t.seats.map(s => `<div>${avatarSvg(s.avatar)}<span>${esc(s.username)}</span><b>${usd(money(s, today))}</b></div>`).join('')}</div>
+export const tableCard = (game, t, today, title = '') => `<div class="tcard">${title && `<h3>${title}</h3>`}<div class="tp">${t.seats.map(s => `<div>${avatarSvg(s.avatar)}<span>${esc(s.username)}</span><b>${usd(money(s, today))}</b></div>`).join('')}</div>
   <div class="tj"><span>${t.seats.length} of ${SEATS} seats taken</span><a class="btn go" href="#${game}/${t.id}">Join</a></div></div>`;
 
 const MUTED = 'casino-muted';
