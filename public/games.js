@@ -195,7 +195,7 @@ function layout(t) {
   };
 }
 const layoutBar = (t, l, label, can) => `<div class="controls">${t.chips()}<div class="acts"><button class="btn go" data-a="go" ${can ? '' : 'disabled'}>${label}${l.total() ? ` ${usd(l.total())}` : ''}</button>
-  <button class="btn" data-a="clear" ${l.total() ? '' : 'disabled'}>Clear</button>${l.canRepeat() ? '<button class="btn" data-a="repeat">Repeat</button>' : ''}</div></div>`;
+  <button class="btn" data-a="clear" ${l.total() ? '' : 'disabled'}>Clear bet</button>${l.canRepeat() ? '<button class="btn" data-a="repeat">Repeat</button>' : ''}</div></div>`;
 
 export function roulette(el, t) {
   const l = layout(t);

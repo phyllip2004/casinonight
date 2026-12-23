@@ -160,10 +160,10 @@ const table = {
   bets(label, share = 1) {
     const max = Math.floor(S.me.balance / share);
     table.max = max;
-    if (S.me.balance >= 100) S.bet = Math.max(100, Math.min(S.bet, max));
-    return `<div class="controls">${chips(false)}<div class="amount"><label><span>$</span><input id="bet" inputmode="decimal" aria-label="Bet in dollars" value="${S.bet / 100}"></label>
+    if (S.me.balance >= 100 && S.bet) S.bet = Math.max(100, Math.min(S.bet, max)); // a cleared bet stays cleared
+    return `<div class="controls">${chips(false)}<div class="amount"><label><span>$</span><input id="bet" inputmode="decimal" aria-label="Bet in dollars" placeholder="0" value="${S.bet ? S.bet / 100 : ''}"></label>
       <button class="btn quiet" data-bet="half">Half</button><button class="btn quiet" data-bet="double">Double</button><button class="btn quiet" data-bet="max">${share > 1 ? 'Max' : 'All in'}</button></div>
-      <div class="acts"><button class="btn go" data-a="go" ${max < 100 ? 'disabled' : ''}>${label}</button></div></div>`;
+      <div class="acts"><button class="btn go" data-a="go" ${max < 100 || !S.bet ? 'disabled' : ''}>${label}</button><button class="btn" data-bet="clear" ${S.bet ? '' : 'disabled'}>Clear bet</button></div></div>`;
   },
   async send(move) {
     const r = await api('play', { game: S.game, ...(S.party ? { shared: true } : {}), ...move });
@@ -200,8 +200,10 @@ function reveal() {
   if (by > 0) scrollBy({ top: by, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 }
 function setBet(v) {
-  S.bet = Math.max(100, Math.min(Math.round(v), Math.max(100, table.max)));
-  $('#bet').value = S.bet / 100;
+  S.bet = v > 0 ? Math.max(100, Math.min(Math.round(v), Math.max(100, table.max))) : 0;
+  $('#bet').value = S.bet ? S.bet / 100 : '';
+  $('#game [data-a=go]').disabled = !S.bet || table.max < 100;
+  $('#game [data-bet=clear]').disabled = !S.bet;
 }
 
 /* ---------- Choosing a seat ---------- */
@@ -248,7 +250,7 @@ function room(id, seat) {
       else { S.chip = +b.dataset.chip; for (const c of el.querySelectorAll('.chip')) { const on = c === b; c.classList.toggle('on', on); c.setAttribute('aria-pressed', on); } }
       return;
     }
-    if (b.dataset.bet) { fresh = true; return setBet({ half: S.bet / 2, double: S.bet * 2, max: table.max }[b.dataset.bet]); }
+    if (b.dataset.bet) { fresh = true; return setBet({ half: S.bet / 2, double: S.bet * 2, max: table.max, clear: 0 }[b.dataset.bet]); }
     if (!b.dataset.a) return;
     S.busy = true;
     el.setAttribute('aria-busy', 'true');

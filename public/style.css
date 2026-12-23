@@ -194,7 +194,7 @@ dialog::backdrop { background: #04211acc; }
 .lines path { stroke: var(--trail); stroke-width: .07; stroke-linecap: round; fill: none; opacity: .85; stroke-dasharray: 1; animation: trace .45s calc(var(--i) * .12s) ease-out backwards; }
 @keyframes trace { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 .sizes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .sizes .spot { font: 400 17px/1 var(--sign); }
-.reward { text-align: center; font-size: 15px; } .reward b { color: var(--gold); }
+.reward { text-align: center; font-size: 15px; background: #0007; border-radius: 12px; padding: 8px 12px; } .reward b { color: var(--gold); }
 .meter { height: 12px; border-radius: 6px; background: #0006; overflow: hidden; margin: 6px 0 4px; } .meter i { display: block; height: 100%; border-radius: 6px; background: linear-gradient(90deg, #ff8ae2, #ffc93c); transition: width .6s; }
 .steps { display: flex; justify-content: space-between; font-size: 13px; font-weight: 800; } .steps span { padding: 0 7px; border-radius: 9px; } .steps .next { background: var(--gold); color: var(--ink); } .steps .got { opacity: .6; text-decoration: line-through; }
 .pay5 { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; } .pay5 td, .pay5 th { text-align: right; padding: 3px 0; font-weight: 800; } .pay5 th:first-child { text-align: left; } .pay5 svg { width: 28px; height: 28px; }
@@ -214,7 +214,7 @@ dialog::backdrop { background: #04211acc; }
 
 /* Betting layouts */
 .spot { position: relative; min-height: 44px; background: none; border: 2px solid #fff3d666; border-radius: 6px; font-weight: 800; padding: 4px; line-height: 1.15; }
-.spot:hover:not(:disabled) { background: #fff3d61f; }
+.spot:hover:not(:disabled):not(.on) { background: #fff3d61f; }
 .spot small { display: block; font-weight: 400; font-size: 13px; }
 .spot em { position: absolute; right: -5px; top: -9px; z-index: 1; font: 800 12px/22px Figtree, sans-serif; min-width: 24px; height: 24px; border-radius: 12px; background: var(--gold); color: var(--ink); padding: 0 6px; border: 1px solid var(--ink); }
 .spot.won { background: var(--gold); color: var(--ink); }

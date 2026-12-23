@@ -57,13 +57,13 @@ export const HELP = {
       ['Any 7', '4 to 1'], ['Any craps: 2, 3 or 12', '7 to 1'], ['Eleven', '15 to 1'],
       ['Pass odds on 4 or 10', '2 to 1'], ['Pass odds on 5 or 9', '3 to 2'], ['Pass odds on 6 or 8', '6 to 5'],
       ['Don’t pass odds on 4 or 10', '1 to 2'], ['Don’t pass odds on 5 or 9', '2 to 3'], ['Don’t pass odds on 6 or 8', '5 to 6']] },
-    more: ['A line bet stays on the table until it wins or loses.', LEAVE],
+    more: ['A line bet stays on the table until it wins or loses. <b>Clear bet</b> takes back only the chips you have not rolled with yet.', LEAVE],
   },
   roulette: {
     goal: 'Guess where the ball will land: 0 to 36.',
     steps: [
       'Tap a chip to choose its value, then tap the table to place it. Tap the same spot again to add more.',
-      'Bet on as many spots as you like. <b>Clear</b> takes everything back.',
+      'Bet on as many spots as you like. <b>Clear bet</b> takes everything back.',
       'Press Spin. Every bet that covers the winning number is paid, and the rest are lost.',
       '<b>Repeat</b> puts your last bets down again.',
     ],
