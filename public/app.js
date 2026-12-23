@@ -1,6 +1,7 @@
 import { POSTER, SCENES } from './art.js';
 import { PARTS, avatarSvg, randomAvatar, setPart } from './avatar.js';
 import { GAMES, usd } from './games.js';
+import { helpHtml } from './help.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -196,8 +197,12 @@ function setBet(v) {
 function room(id) {
   const g = GAMES[id];
   S.game = id;
-  view.innerHTML = `<div class="room"><div class="head"><a class="back" href="#lobby" aria-label="Back to the lobby">←</a><h1>${g.name}</h1></div><div id="game"></div>
-    <details><summary>Rules and payouts</summary><ul>${g.rules.map(r => `<li>${r}</li>`).join('')}</ul></details></div>`;
+  view.innerHTML = `<div class="room"><div class="head"><a class="back" href="#lobby" aria-label="Back to the lobby">←</a><h1>${g.name}</h1><button class="btn quiet" id="how">How to play</button></div><div id="game"></div></div>
+    <dialog id="help" aria-labelledby="help-title">${helpHtml(id, g.name)}</dialog>`;
+  // The instructions lie over the table without touching it, so an open hand is just as it was.
+  const help = $('#help');
+  $('#how').onclick = () => { help.showModal(); help.querySelector('.hbody').scrollTop = 0; };
+  help.onclick = e => { if (e.target === help || e.target.closest('[data-close]')) help.close(); };
   const el = $('#game'), act = g.play(el, table);
   let fresh = false;
   el.onclick = async e => {
@@ -230,7 +235,10 @@ function show() {
   lobby();
   loadBoard();
 }
-addEventListener('hashchange', () => { show(); scrollTo(0, 0); });
+addEventListener('hashchange', () => {
+  // The phone's Back button closes the instructions first, and stays at the table.
+  if ($('#help')?.open && S.game && !S.me?.bust) { $('#help').close(); history.replaceState(null, '', '#' + S.game); return; }
+  show(); scrollTo(0, 0); });
 
 const [first] = await Promise.all([api('me'), loadBoard()]);
 S.me = first.me ?? null;

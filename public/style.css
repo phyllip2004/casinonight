@@ -99,7 +99,7 @@ input { width: 100%; min-height: 48px; padding: 0 14px; border-radius: 10px; bor
 /* Game rooms */
 .room { max-width: 900px; margin: auto; padding: 14px 16px 40px; }
 .room > .head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
-.room .head h1 { font-size: 24px; }
+.room .head h1 { font-size: clamp(16px, 4.7vw, 24px); }
 .back { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 10px; background: var(--deep); text-decoration: none; font-size: 22px; }
 .felt { overflow: clip; background: var(--deep); border-radius: 20px; padding: 18px 14px; min-height: 340px; display: flex; flex-direction: column; justify-content: center; gap: 14px; }
 .seat { text-align: center; }
@@ -130,9 +130,21 @@ input { width: 100%; min-height: 48px; padding: 0 14px; border-radius: 10px; bor
 .amount label { position: relative; } .amount label span { position: absolute; left: 14px; top: 12px; color: var(--ink); font-weight: 800; }
 .amount input { padding-left: 28px; font-weight: 800; }
 .amount .btn { padding: 0 13px; }
-details { margin-top: 20px; background: var(--deep); border-radius: 12px; padding: 0 16px; }
-summary { min-height: 48px; display: flex; align-items: center; font-weight: 600; cursor: pointer; }
-details ul { margin: 0; padding: 0 0 14px 18px; } details li { margin-bottom: 6px; }
+
+/* Instructions */
+#how { margin-left: auto; min-height: 44px; padding: 0 12px; flex: none; }
+dialog { width: min(620px, calc(100vw - 24px)); max-height: min(760px, calc(100dvh - 24px)); padding: 0; border: 0; border-radius: 20px; background: var(--cream); color: var(--ink); overflow: hidden; }
+dialog[open] { display: flex; flex-direction: column; }
+dialog::backdrop { background: #04211acc; }
+.htop { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 14px 14px 20px; background: var(--night); color: var(--cream); }
+.htop h2 { font-size: 22px; }
+.hbody { overflow-y: auto; overscroll-behavior: contain; padding: 18px 20px 24px; } .hbody:focus-visible { outline-offset: -3px; }
+.hbody h3 { font-size: 17px; margin: 22px 0 8px; }
+.hbody ol, .hbody ul { margin: 0; padding-left: 22px; } .hbody li { margin-bottom: 8px; } .hbody li::marker { font-weight: 800; }
+.goal { font-size: 18px; font-weight: 600; line-height: 1.35; }
+.hbody table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.hbody th { text-align: left; font-weight: 400; } .hbody thead th { font-weight: 800; }
+.hbody tr > * { padding: 7px 0; border-bottom: 1px solid #15241e26; } .hbody tr > * + * { text-align: right; padding-left: 12px; white-space: nowrap; font-weight: 800; }
 
 .felt.list { min-height: 0; margin-top: 16px; }
 /* On phones the bet and play buttons stay in reach while the table scrolls behind them. */

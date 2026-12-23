@@ -291,12 +291,12 @@ export function plinko(el, t) {
 }
 
 export const GAMES = {
-  blackjack: { name: 'Blackjack', blurb: 'Beat the dealer to 21', color: '#b3261f', play: blackjack, rules: ['Six decks, shuffled for every hand. Dealer stands on all 17s.', 'Blackjack pays 3 to 2. Other wins pay 1 to 1.', 'Double on any first two cards. Split pairs up to four hands. Split aces get one card each.'] },
-  holdem: { name: "Texas hold'em", blurb: 'You against the dealer', color: '#1f5fae', play: holdem, rules: ['Bet an ante to get two cards and see the flop. Then call for twice the ante, or fold and lose it.', 'The best five of seven cards wins. The dealer needs a pair of fours or better to play; otherwise your ante pays and the call comes back.', 'A win pays the call 1 to 1. The ante pays 1 to 1, or 2 for a flush, 3 for a full house, 10 for four of a kind, 20 for a straight flush and 100 for a royal flush.', 'Your ante can be up to a third of your money, so you can always afford to call.'] },
-  videopoker: { name: 'Video poker', blurb: 'Jacks or better', color: '#ffc93c', dark: true, play: videopoker, rules: ['You get five cards. Hold any you like and replace the rest once.', 'The table shows what each hand returns, including your bet, so 1x is your money back.'] },
-  craps: { name: 'Craps', blurb: 'Roll the dice', color: '#0a3f7a', play: craps, rules: ['Pass line: 7 or 11 on the first roll wins; 2, 3 or 12 loses. Anything else becomes the point, and you win if it comes up again before a 7.', "Don't pass is the reverse, except that 12 returns your bet.", 'Once a point is set you can add odds of up to three times your line bet, paid at the true odds: 2 to 1 on 4 and 10, 3 to 2 on 5 and 9, 6 to 5 on 6 and 8.', 'Field, any 7, any craps and eleven are settled on the next roll.'] },
-  roulette: { name: 'Roulette', blurb: 'Single zero wheel', color: '#f1dfb4', dark: true, play: roulette, rules: ['One zero. A single number pays 35 to 1.', 'Dozens and columns pay 2 to 1. Red, black, odd, even, low and high pay 1 to 1. All of these lose on zero.'] },
-  slots: { name: 'Slots', blurb: 'Up to 1,000x your bet', color: '#e8752a', play: slots, rules: ['Match three symbols on the middle line. Any two cherries also pay.', 'Payouts include your bet. The machine returns 96.4% of money bet over the long run.'] },
-  baccarat: { name: 'Baccarat', blurb: 'Closest to nine', color: '#6d1a36', play: baccarat, rules: ['Bet on the player hand, the banker hand or a tie. Tens and faces count zero, aces one, and only the last digit of the total matters.', 'Player pays 1 to 1, banker 0.95 to 1 and tie 8 to 1. A tie returns player and banker bets.'] },
-  plinko: { name: 'Plinko', blurb: 'Up to 170x your bet', color: '#1b2622', play: plinko, rules: ['The ball bounces left or right at each of twelve rows with even chances.', 'Payouts include your bet, so landing on 0.5 returns half of it. Every risk level returns about 99% over the long run.'] },
+  blackjack: { name: 'Blackjack', blurb: 'Beat the dealer to 21', color: '#b3261f', play: blackjack },
+  holdem: { name: "Texas hold'em", blurb: 'You against the dealer', color: '#1f5fae', play: holdem },
+  videopoker: { name: 'Video poker', blurb: 'Jacks or better', color: '#ffc93c', dark: true, play: videopoker },
+  craps: { name: 'Craps', blurb: 'Roll the dice', color: '#0a3f7a', play: craps },
+  roulette: { name: 'Roulette', blurb: 'Single zero wheel', color: '#f1dfb4', dark: true, play: roulette },
+  slots: { name: 'Slots', blurb: 'Up to 1,000x your bet', color: '#e8752a', play: slots },
+  baccarat: { name: 'Baccarat', blurb: 'Closest to nine', color: '#6d1a36', play: baccarat },
+  plinko: { name: 'Plinko', blurb: 'Up to 170x your bet', color: '#1b2622', play: plinko },
 };
