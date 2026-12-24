@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
-import { avatarShapes, bill, defaultAvatar, freeChoices, PARTS, partsOf, randomAvatar, randomPet, setPart, shopOf, validAvatar } from '../public/avatar.js';
+import { avatarShapes, bill, defaultAvatar, freeChoices, fullCode, PARTS, partsOf, randomAvatar, randomPet, setPart, shopOf, validAvatar } from '../public/avatar.js';
 import { PETS, newPet } from '../public/pets.js';
+import { moreOf } from '../public/shapes.js';
 
 const bases = ['21100000001', ...Object.keys(PETS).map(newPet)];
 
@@ -10,9 +11,12 @@ it('keeps the faces that players were given before the shop opened', () => {
 
 it('draws every choice differently, with paths the winner picture can read', () => {
   for (const base of bases) partsOf(base).forEach((p: any, i: number) => {
-    const seen = new Set<string>(), all = freeChoices(p) + shopOf(p).length;
-    for (let v = 0; v < all; v++) {
-      const code = setPart(base, i, v);
+    const all = freeChoices(p) + shopOf(p).length, values = [...Array(all).keys(), ...moreOf(p).map(m => m.value)];
+    // A color needs the thing it belongs to, so every accessory is worn for those.
+    const from = p.late ? partsOf(base).reduce((c: string, q: any, k: number) => (q.options && q.id !== 'eyes' ? setPart(c, k, 1) : c), fullCode(base)) : fullCode(base);
+    const seen = new Set<string>();
+    for (const v of values) {
+      const code = setPart(from, i, v);
       expect(validAvatar(code), code).toBe(true);
       const shapes = avatarShapes(code);
       for (const [color, path] of shapes) {
@@ -21,9 +25,18 @@ it('draws every choice differently, with paths the winner picture can read', () 
       }
       seen.add(JSON.stringify(shapes));
     }
-    expect(seen.size, `${base} ${p.name}`).toBe(all);
-    expect(validAvatar(setPart(base, i, all))).toBe(false);
+    // A white daisy may look like the one that is drawn white.
+    expect(seen.size, `${base} ${p.id}`).toBeGreaterThanOrEqual(values.length - (p.late ? 1 : 0));
+    expect(validAvatar(setPart(from, i, all))).toBe(false);
   });
+});
+
+it('draws a look saved before the extra colors just as before', () => {
+  for (const base of bases) {
+    expect(validAvatar(base)).toBe(true);
+    expect(avatarShapes(fullCode(base))).toEqual(avatarShapes(base));
+    expect(validAvatar(fullCode(base) + '0')).toBe(false);
+  }
 });
 
 it('never hands out shop items for free', () => {

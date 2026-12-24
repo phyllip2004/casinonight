@@ -14,6 +14,7 @@ export const R = (x, y, w, h, r = 0) => `M${x + r} ${y}L${x + w - r} ${y}Q${x + 
 export const arc = (x, y, w, bend, t) => `M${x} ${y}Q${x + w / 2} ${y + bend * 2} ${x + w} ${y}Q${x + w + t * .4} ${y + t * .7} ${x + w - 1} ${y + t}Q${x + w / 2} ${y + bend * 2 + t * 1.3} ${x + 1} ${y + t}Q${x - t * .4} ${y + t * .7} ${x} ${y}Z`;
 
 export const INK = '#1b2622', CREAM = '#fff3d6', RED = '#e23b34', GOLD = '#ffc93c';
+const MORE_BG = ['#ff8fb8', '#c72f6b', '#7d1326', '#ffa94d', '#fff06a', '#9bd62f', '#0c5a3f', '#22b8a6', '#7fd6f7', '#12204f', '#5b3fd0', '#c9b2f5', '#6b4226', '#d9d9d9', '#ffffff', '#111417'];
 const BG = ['#e23b34', '#ffc93c', '#1f5fae', '#0f8f66', '#e8752a', '#7a2a8a', '#f1dfb4', '#2a3a35'];
 
 /** A five-pointed star. */
@@ -42,5 +43,38 @@ const SCENES = [
   [['#0b5a3c', ALL], ['#ffffff1f', GLOW], ['#7ed08a', eachOf(BILLS, bill)], ['#1f7a48', eachOf(BILLS, (x, y) => E(x, y, 5, 5))],
     [GOLD, eachOf([[60, 44], [148, 58], [12, 32], [108, 38], [194, 100], [46, 124], [160, 104], [10, 180], [192, 192]], (x, y) => E(x, y, 6, 6))]],
 ];
-export const BACKGROUND = { id: 'bg', name: 'Background', colors: BG, shop: [['Card suits', 150], ['Starry night', 250], ['Sunburst', 400], ['City lights', 1000], ['Raining money', 2500]] };
-export const backdrop = bg => (bg < BG.length ? [[BG[bg], ALL], ['#ffffff1f', GLOW]] : SCENES[bg - BG.length]);
+export const BACKGROUND = { id: 'bg', name: 'Background', colors: BG, more: MORE_BG, shop: [['Card suits', 150], ['Starry night', 250], ['Sunburst', 400], ['City lights', 1000], ['Raining money', 2500]] };
+export const backdrop = bg => { const plain = colorOf(BACKGROUND, bg); return plain ? [[plain, ALL], [plain === '#ffffff' ? '#0000000f' : '#ffffff1f', GLOW]] : SCENES[bg - BG.length]; };
+
+/* More colors came later, when the numbers after the first ones were already taken by shop items. `more` therefore
+   counts down from the last number, 35, so that both lists can still grow at their end. */
+const LAST = 35;
+export const moreOf = p => (p.more ?? []).map((color, i) => ({ value: LAST - i, color }));
+export const colorOf = (p, v) => p.colors[v] ?? p.more?.[LAST - v];
+
+/** Colors for things that can be worn. Nothing chosen means the color the thing was drawn in. */
+const ACCENTS = [null, '#e23b34', '#8c1c2b', '#f0702a', '#ffc93c', '#fff06a', '#9bd62f', '#1f9a55', '#0c5a3f', '#22b8a6', '#5fc8f2', '#2f6fd6', '#1c2f6b', '#7a45d6', '#4d1f6b', '#e85a9b', '#ffb3d1', '#8a5426', '#e2cba0', '#ffffff', '#9aa5ae', '#1e2124'];
+const EYE_COLORS = [null, '#7a4a22', '#b0792c', '#e0a21f', '#7c8c3a', '#2f9e52', '#17a398', '#4fb3ea', '#2b62c9', '#8896a3', '#8c4fd6', '#d9366f', '#d62f26'];
+const late = (id, name, colors) => ({ id, name, colors, late: true });
+/** A color choice added to the end of a code. Codes saved before it existed are shorter and mean "as drawn". */
+export const accent = (id, name) => late(id, name, ACCENTS);
+export const eyeColor = id => late(id, 'Eye color', EYE_COLORS);
+
+/** Hue (0 to 360), lightness and strength (0 to 1) of a color. */
+function read(hex) {
+  const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255), hi = Math.max(r, g, b), lo = Math.min(r, g, b), c = hi - lo;
+  const h = !c ? 0 : hi === r ? (g - b) / c : hi === g ? 2 + (b - r) / c : 4 + (r - g) / c;
+  return { h: (h * 60 + 360) % 360, l: (hi + lo) / 2, c };
+}
+/** The color made lighter (up to 1) or darker (down to -1). */
+const shift = (hex, by) => '#' + [1, 3, 5].map(i => { const v = parseInt(hex.slice(i, i + 2), 16); return Math.round(by > 0 ? v + (255 - v) * by : v * (1 + by)).toString(16).padStart(2, '0'); }).join('');
+/** Gives shapes another color: everything in the family of `main` changes and keeps its shading, the rest stays. */
+export function dye(color, shapes, main = shapes[0][0]) {
+  if (!color) return shapes;
+  const m = read(main), grey = m.c < .12;
+  return shapes.map(([c, d]) => {
+    const v = read(c), turn = Math.abs(((v.h - m.h + 540) % 360) - 180);
+    const same = grey ? v.c < .12 && Math.abs(v.l - m.l) < .2 && c.length === 7 : v.c >= .06 && turn < 21;
+    return [same ? shift(color, Math.max(-.6, Math.min(.6, (v.l - m.l) * 1.6))) + c.slice(7) : c, d];
+  });
+}

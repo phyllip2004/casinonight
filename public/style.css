@@ -108,6 +108,9 @@ a.stat { text-decoration: none; }
 .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(60px, 1fr)); gap: 12px; padding-bottom: 16px; }
 .swatch { height: 60px; border-radius: 14px; background: var(--c); border: 3px solid #fff3d633; }
 .swatch[aria-pressed=true] { box-shadow: inset 0 0 0 3px var(--ink); }
+/* One row that scrolls sideways, so the choices below stay in reach. */
+.swatches.small { display: flex; gap: 10px; overflow-x: auto; margin: 0 -16px; padding: 3px 16px 14px; scrollbar-width: none; } .small .swatch { flex: none; width: 48px; height: 48px; border-radius: 50%; }
+.swatch.own { background: var(--deep); font-size: 12px; font-weight: 700; line-height: 1; padding: 0; }
 #cost { font-size: 14px; font-weight: 600; margin-bottom: 8px; } #cost:empty { display: none; }
 
 /* Bank */

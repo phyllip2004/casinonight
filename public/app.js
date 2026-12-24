@@ -1,8 +1,9 @@
 import { POSTER, SCENES } from './art.js';
-import { avatarSvg, bill, freeChoices, partValue, partsOf, randomAvatar, randomPet, setPart, shopOf } from './avatar.js';
+import { avatarSvg, bill, freeChoices, fullCode, partValue, partsOf, randomAvatar, randomPet, setPart, shopOf } from './avatar.js';
 import { GAMES, usd } from './games.js';
 import { helpHtml } from './help.js';
 import { PETS, PET_PRICE, adoption, newPet } from './pets.js';
+import { moreOf } from './shapes.js';
 import { joinTable, newTableId, tableCard } from './table.js';
 
 const $ = s => document.querySelector(s);
@@ -161,14 +162,20 @@ function social() {
 /* ---------- Avatar maker and shop ---------- */
 /** Small features are shown close up, so the choices can be told apart. */
 const partIcon = (code, p) => { const svg = avatarSvg(code); return ['eyes', 'mouth', 'beard', 'glasses'].includes(p.id) ? svg.replace('0 0 200 200', '45 50 110 110') : svg; };
+/** Where the color of a part's choice is kept in the code, or -1 when it has none, as with no hat or closed eyes. */
+const tintOf = (code, i) => {
+  const parts = partsOf(code), id = parts[i].id.replace(/^\w\./, ''), option = parts[i].options?.[partValue(code, i)];
+  return !option || option === 'Happy' || (id !== 'eyes' && !partValue(code, i)) ? -1 : parts.findIndex(q => q.late && q.id.replace(/^\w\./, '') === (id === 'eyes' ? 'eye' : id) + 'Color');
+};
 /** `kind` is "me" or a pet's letter, and `at` the part to open first. */
 function avatarPage(kind = 'me', at) {
   const kinds = { me: 'You', ...Object.fromEntries(Object.entries(PETS).map(([k, p]) => [k, p.name])) };
   if (!Object.hasOwn(kinds, kind)) kind = 'me';
-  const saved = k => (k === 'me' ? S.me.self : S.me.pets[k]);
-  const drafts = {}, look = () => (drafts[kind] ??= saved(kind) ?? newPet(kind));
+  const saved = k => { const c = k === 'me' ? S.me.self : S.me.pets[k]; return c && fullCode(c); };
+  const drafts = {}, look = () => (drafts[kind] ??= saved(kind) ?? fullCode(newPet(kind)));
   const leads = () => (S.me.lead ?? 'me') === kind;
-  let tab = partsOf(look())[at] ? +at : kind === 'me' ? 1 : 0, lead = false;
+  const asked = partsOf(look())[at];
+  let tab = asked && !asked.late ? +at : kind === 'me' ? 1 : 0, lead = false;
   view.innerHTML = `<div class="room maker"><div class="head"><a class="back" href="#lobby" aria-label="Back to the lobby">←</a><h1>Avatars</h1><a class="purse" href="#bank">Bank <b id="purse"></b></a></div>
     <div class="kinds" role="group" aria-label="Whose avatar">${Object.entries(kinds).map(([k, name]) => `<button data-kind="${k}"></button>`).join('')}</div>
     <div class="look"><div id="look"></div><div id="about"></div></div>
@@ -186,11 +193,17 @@ function avatarPage(kind = 'me', at) {
     $('#look').innerHTML = avatarSvg(code, kind === 'me' ? 'Your avatar' : `Your ${kinds[kind].toLowerCase()}`);
     $('#about').innerHTML = leads() ? '<p>This is your profile picture. Everyone sees it on the leaderboard and at the tables.</p>'
       : `<label class="lead"><input type="checkbox" id="lead" ${lead ? 'checked' : ''}><span>Make this my profile picture</span></label>`;
-    view.querySelector('.tabs').innerHTML = parts.map((q, i) => `<button data-tab="${i}" aria-pressed="${i === tab}">${q.name}</button>`).join('');
+    view.querySelector('.tabs').innerHTML = parts.map((q, i) => (q.late ? '' : `<button data-tab="${i}" aria-pressed="${i === tab}">${q.name}</button>`)).join('');
     const pick = (name, v, price = '') => `<button class="pick" data-v="${v}" aria-pressed="${v === now}">${partIcon(setPart(code, tab, v), p)}${name}${price}</button>`;
-    const goods = shopOf(p);
-    $('#choices').innerHTML = (p.colors ? `<div class="swatches">${p.colors.map((c, i) => `<button class="swatch" style="--c:${c}" data-v="${i}" aria-pressed="${i === now}" aria-label="${p.name} ${i + 1}"></button>`).join('')}</div>` : `<div class="picks">${p.options.map((o, i) => pick(o, i)).join('')}</div>`)
+    const goods = shopOf(p), tint = tintOf(code, tab);
+    const swatches = i => {
+      const q = parts[i], on = partValue(code, i);
+      return [...q.colors.map((color, value) => ({ color, value })), ...moreOf(q)].map(({ color, value }, k) => `<button class="swatch${color ? '' : ' own'}" ${color ? `style="--c:${color}"` : ''} data-part="${i}" data-v="${value}" aria-pressed="${value === on}" aria-label="${color ? `${q.name} ${k + 1}` : 'As drawn'}">${color ? '' : 'As is'}</button>`).join('');
+    };
+    const row = $('.swatches.small')?.scrollLeft ?? 0;
+    $('#choices').innerHTML = (tint < 0 ? '' : `<h2>Color</h2><div class="swatches small">${swatches(tint)}</div>`) + (p.colors ? `<div class="swatches">${swatches(tab)}</div>` : `<div class="picks">${p.options.map((o, i) => pick(o, i)).join('')}</div>`)
       + (goods.length ? `<h2>From the shop</h2><div class="picks">${goods.map(g => pick(g.name, g.value, `<small>${S.me.owned.includes(g.id) ? 'Yours' : usd(g.price)}</small>`)).join('')}</div>` : '');
+    if ($('.swatches.small')) $('.swatches.small').scrollLeft = row;
     const short = total - S.me.bank;
     $('#cost').innerHTML = [adopt ? `${kinds[kind]} ${usd(adopt)}` : '', ...items.map(g => `${g.name} ${usd(g.price)}`)].filter(Boolean).join(', ') + (short > 0 ? `. You need ${usd(short)} more in the bank.` : '');
     const save = $('#save');
@@ -205,7 +218,7 @@ function avatarPage(kind = 'me', at) {
     if (!b) return;
     if (b.dataset.kind) { kind = b.dataset.kind; tab = kind === 'me' ? 1 : 0; lead = false; draw(); view.querySelector('.tabs').scrollLeft = 0; }
     else if (b.dataset.tab) { tab = +b.dataset.tab; draw(); const t = $(`[data-tab="${tab}"]`); t.focus({ preventScroll: true }); t.scrollIntoView({ inline: 'center', block: 'nearest' }); }
-    else if (b.dataset.v) { drafts[kind] = setPart(look(), tab, +b.dataset.v); draw(); $(`[data-v="${b.dataset.v}"]`).focus(); }
+    else if (b.dataset.v) { const i = +(b.dataset.part ?? tab); drafts[kind] = setPart(look(), i, +b.dataset.v); draw(); (b.dataset.part ? $(`[data-part="${i}"][data-v="${b.dataset.v}"]`) : $(`.pick[data-v="${b.dataset.v}"]`)).focus({ preventScroll: true }); }
     else if (b.id === 'mix') { drafts[kind] = kind === 'me' ? randomAvatar() : randomPet(kind); draw(); }
     else if (b.id === 'save') {
       b.disabled = true;

@@ -2,9 +2,12 @@
    below both in the app (as SVG) and on the server (as pixels for the winner picture). Because the
    server draws it from the code, nothing a player sends can end up in a public post as an image. */
 
-import { BACKGROUND, CREAM, E, GOLD, INK, R, RED, arc, backdrop, both, eachOf, n, star } from './shapes.js';
+import { BACKGROUND, CREAM, E, GOLD, INK, R, RED, accent, arc, backdrop, both, colorOf, dye, eachOf, eyeColor, moreOf, n, star } from './shapes.js';
 import { PETS, adoption, petShapes } from './pets.js';
 
+const MORE_SKIN = ['#fff0e2', '#fbd3b4', '#eebb94', '#d69a6b', '#b87a4b', '#935833', '#5a3520', '#38211a', '#f2a7c3', '#c3a9ea'];
+const MORE_HAIR = ['#0b0b10', '#2e1a10', '#6b3a1c', '#a86a32', '#e0b050', '#fbe9b5', '#ffffff', '#6f757b', '#d9632a', '#7a1626', '#ff9ac4', '#c92fb0', '#5a2a9c', '#12327a', '#5fc8f2', '#22b8a6', '#0c5a3f', '#f5df3a'];
+const MORE_CLOTH = ['#ffffff', '#8c1c2b', '#f0702a', '#9bd62f', '#0c5a3f', '#22b8a6', '#5fc8f2', '#1c2f6b', '#4d1f6b', '#b79af0', '#ffb3d1', '#8a5426', '#e2cba0', '#9aa5ae', '#5a6670'];
 const SKIN = ['#ffdfc8', '#f6c6a0', '#e5a877', '#c98754', '#a5673c', '#7f4a2a', '#673b25', '#4d2d1f'];
 const HAIR = ['#1e1a1a', '#4a2c1a', '#8a4b22', '#c98a3a', '#f0cf7a', '#b5391f', '#b9bcc0', '#e85a9b', '#2f7fe0', '#18a07a'];
 const CLOTH = ['#1b2622', '#e23b34', '#1f5fae', '#0f8f66', '#7a2a8a', '#ffc93c', '#fff3d6', '#e85a9b'];
@@ -33,7 +36,7 @@ const HAIRS = [
 
 const lens = (x, r) => E(x, 93, r, r) + E(x, 93, r - 4, r - 4, true);
 const brows = c => [[c, arc(75, 79, 18, -2, 3.6)], [c, arc(107, 79, 18, -2, 3.6)]];
-const eye = x => [[INK, E(x, 93, 5, 6.4)], ['#ffffff', E(x + 1.6, 90.6, 1.7, 1.9)]];
+const eye = (x, color) => [[INK, E(x, 93, 5, 6.4)], ...(color ? [[color, E(x, 93, 4.2, 5.4)], [INK, E(x, 93, 2, 2.8)]] : []), ['#ffffff', E(x + 1.6, 90.6, 1.7, 1.9)]];
 
 const FLOWERS = [[34, 184], [58, 168], [66, 192], [142, 168], [166, 184], [134, 192]];
 const HAWAII = [['#ffffff', eachOf(FLOWERS, (x, y) => [0, 1, 2, 3, 4].map(i => E(x + 5.5 * Math.cos(i * 1.2566), y + 5.5 * Math.sin(i * 1.2566), 4, 4)).join(''))], [GOLD, eachOf(FLOWERS, (x, y) => E(x, y, 3, 3))]];
@@ -42,16 +45,17 @@ const HAWAII = [['#ffffff', eachOf(FLOWERS, (x, y) => [0, 1, 2, 3, 4].map(i => E
    numbered after the free choices, so add new ones at the end of a list or saved avatars would change. */
 export const PARTS = [
   BACKGROUND,
-  { id: 'skin', name: 'Skin', colors: SKIN, shop: [['Zombie', 200], ['Ice', 300], ['Solid gold', 5000]] },
+  { id: 'skin', name: 'Skin', colors: SKIN, more: MORE_SKIN, shop: [['Zombie', 200], ['Ice', 300], ['Solid gold', 5000]] },
   { id: 'hair', name: 'Hair', options: HAIRS.map(h => h[0]) },
-  { id: 'hairColor', name: 'Hair color', colors: HAIR, shop: [['Lime', 100], ['Violet', 100]] },
+  { id: 'hairColor', name: 'Hair color', colors: HAIR, more: MORE_HAIR, shop: [['Lime', 100], ['Violet', 100]] },
   { id: 'eyes', name: 'Eyes', options: ['Bright', 'Wide', 'Happy', 'Wink', 'Cool', 'Lashes'], shop: [['Hearts', 200], ['Stars', 200], ['Dollar signs', 500]] },
   { id: 'mouth', name: 'Mouth', options: ['Smile', 'Grin', 'Smirk', 'Poker face', 'Laugh', 'Lipstick'], shop: [['Gold tooth', 150], ['Fangs', 200], ['Rose', 350]] },
   { id: 'beard', name: 'Facial hair', options: ['None', 'Moustache', 'Goatee', 'Beard'], shop: [['Handlebar', 150], ['Wizard', 500]] },
   { id: 'glasses', name: 'Glasses', options: ['None', 'Round', 'Shades', 'Monocle', 'Eye patch'], shop: [['3D glasses', 100], ['Star glasses', 250], ['Masquerade', 600], ['Gold aviators', 1000]] },
   { id: 'hat', name: 'Hat', options: ['None', 'Dealer visor', 'Top hat', 'Cowboy', 'Crown', 'Beanie'], shop: [['Party hat', 100], ['Santa hat', 150], ['Pirate', 400], ['Viking', 750], ['Halo', 1500], ['Royal crown', 5000]] },
   { id: 'outfit', name: 'Outfit', options: ['T-shirt', 'Tuxedo', 'Hoodie', 'Pearls', 'Dealer vest'], shop: [['Hawaiian', 150], ['Gold chain', 300], ['Spacesuit', 1500], ['Royal robe', 2500]] },
-  { id: 'cloth', name: 'Outfit color', colors: CLOTH },
+  { id: 'cloth', name: 'Outfit color', colors: CLOTH, more: MORE_CLOTH },
+  eyeColor('eyeColor'), accent('beardColor', 'Facial hair color'), accent('glassesColor', 'Glasses color'), accent('hatColor', 'Hat color'),
 ];
 
 const num = (code, i) => parseInt(code[i], 36);
@@ -73,28 +77,34 @@ export function bill(code, owned, pets) {
   return { items, adopt, total: items.reduce((t, i) => t + i.price, adopt) };
 }
 
-export const validAvatar = code => typeof code === 'string' && /^[A-Z]?[0-9a-z]+$/.test(code) && (!/^[A-Z]/.test(code) || !!petOf(code)) && code.length === partsOf(code).length + start(code)
-  && partsOf(code).every((p, i) => partValue(code, i) < freeChoices(p) + (p.shop ?? []).length);
+/** The code at its full length, with "as drawn" for color choices it was saved without. */
+export const fullCode = code => code.padEnd(partsOf(code).length + start(code), '0');
+export const validAvatar = short => typeof short === 'string' && /^[A-Z]?[0-9a-z]+$/.test(short) && (!/^[A-Z]/.test(short) || !!petOf(short)) && fits(short) && known(fullCode(short));
+const fits = code => { const parts = partsOf(code), length = code.length - start(code); return length <= parts.length && length >= parts.filter(p => !p.late).length; };
+const known = code => partsOf(code).every((p, i) => { const v = partValue(code, i); return v < freeChoices(p) + (p.shop ?? []).length || moreOf(p).some(m => m.value === v); });
 const encode = list => list.map(v => v.toString(36)).join('');
 const roll = k => Math.floor(Math.random() * k);
+/** One of a part's free choices. Colors of things worn stay as drawn half of the time. */
+const any = p => { const v = roll(p.late ? freeChoices(p) * 2 : freeChoices(p) + moreOf(p).length); return v < freeChoices(p) ? v : p.late ? 0 : moreOf(p)[v - freeChoices(p)].value; };
 /** A random look from the free choices. */
-export const randomAvatar = (pick = roll) =>
-  encode(PARTS.map(p => (['beard', 'glasses', 'hat'].includes(p.id) && pick(3) ? 0 : pick(freeChoices(p)))));
-export const randomPet = (kind, pick = roll) => kind + encode(PETS[kind].parts.map(p => pick(freeChoices(p))));
+export const randomAvatar = () => encode(PARTS.map(p => (['beard', 'glasses', 'hat'].includes(p.id) && roll(3) ? 0 : any(p))));
+export const randomPet = kind => kind + encode(PETS[kind].parts.map(any));
 
-/** Everyone has a face from the start: a steady one made from the username. */
+/** Everyone has a face from the start: a steady one made from the username. It uses the first choices only, so it never changes. */
 export function defaultAvatar(name) {
   let h = 2166136261;
   for (const c of String(name).toLowerCase()) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
-  return randomAvatar(k => { h = Math.imul(h ^ (h >>> 15), 2246822519) + 1 | 0; return ((h ^ (h >>> 13)) >>> 0) % k; });
+  const pick = k => { h = Math.imul(h ^ (h >>> 15), 2246822519) + 1 | 0; return ((h ^ (h >>> 13)) >>> 0) % k; };
+  return encode(PARTS.filter(p => !p.late).map(p => (['beard', 'glasses', 'hat'].includes(p.id) && pick(3) ? 0 : pick(freeChoices(p)))));
 }
 export const setPart = (code, index, value) => { const i = index + start(code); return code.slice(0, i) + value.toString(36) + code.slice(i + 1); };
 
 /** The avatar as [colour, path] pairs, back to front. */
 export function avatarShapes(code) {
   if (petOf(code)) return petShapes(code);
-  const [bg, skin, hair, hairColor, eyes, mouth, beard, glasses, hat, outfit, cloth] = [...code].map(c => parseInt(c, 36));
-  const sk = SKIN[skin] ?? ['#93b86a', '#a9def0', '#f2b830'][skin - 8], hc = HAIR[hairColor] ?? ['#9be21f', '#8b45e6'][hairColor - 10], cl = CLOTH[cloth], shade = '#00000024';
+  const [bg, skin, hair, hairColor, eyes, mouth, beard, glasses, hat, outfit, cloth, eyeTone, beardTone, glassesTone, hatTone] = [...code].map(c => parseInt(c, 36));
+  const tone = (i, v) => PARTS[i].colors[v];
+  const sk = colorOf(PARTS[1], skin) ?? ['#93b86a', '#a9def0', '#f2b830'][skin - 8], hc = colorOf(PARTS[3], hairColor) ?? ['#9be21f', '#8b45e6'][hairColor - 10], cl = colorOf(PARTS[10], cloth), shade = '#00000024';
   const [, back, front, underHat] = HAIRS[hair];
   const scarf = HAIRS[hair][0] === 'Headscarf', out = [];
   const add = (...s) => out.push(...s.filter(x => x[1]));
@@ -102,7 +112,7 @@ export function avatarShapes(code) {
   add([hc, hat && HAIRS[hair][0] === 'Bun' ? '' : back], [shade, back && !(hat && HAIRS[hair][0] === 'Bun') ? back : '']);
 
   // Body
-  const dark = skin > 4 && skin < 8;
+  const glow = [1, 3, 5].reduce((t, i) => t + parseInt(sk.slice(i, i + 2), 16) * [0, .299, 0, .587, 0, .114][i], 0), dark = glow < 100;
   const torso = 'M16 200C18 166 52 156 80 148L120 148C148 156 182 166 184 200Z';
   const neck = 'M84 120L116 120L117 152Q100 166 83 152Z';
   const bow = c => [c, 'M100 171L80 161Q77 171 80 181ZM100 171L120 161Q123 171 120 181Z'];
@@ -133,14 +143,15 @@ export function avatarShapes(code) {
 
   // Facial hair
   const lip = 'M100 111C92 106 78 110 74 119C84 122 94 121 100 116C106 121 116 122 126 119C122 110 108 106 100 111Z';
-  if (beard === 1) add([hc, lip]);
-  if (beard === 2) add([hc, lip + 'M86 128Q100 122 114 128C114 142 108 149 100 150C92 149 86 142 86 128Z']);
-  if (beard === 4) add([hc, 'M100 113C90 106 78 110 72 116C66 120 60 118 60 111C52 118 58 128 68 127C82 126 94 121 100 117C106 121 118 126 132 127C142 128 148 118 140 111C140 118 134 120 128 116C122 110 110 106 100 113Z']);
-  if (beard === 5) add([hc, 'M56 92C62 104 70 112 84 110Q100 104 116 110C130 112 138 104 144 92C148 128 134 150 126 164Q116 186 100 198Q84 186 74 164C66 150 52 128 56 92Z'], [shade, both('M84 146Q90 170 98 188Q84 172 80 148Z')]);
-  if (beard === 3) add([hc, 'M56 92C62 104 70 112 84 110Q100 104 116 110C130 112 138 104 144 92C146 128 126 152 100 152C74 152 54 128 56 92Z']);
+  const bc = tone(12, beardTone) ?? hc;
+  if (beard === 1) add([bc, lip]);
+  if (beard === 2) add([bc, lip + 'M86 128Q100 122 114 128C114 142 108 149 100 150C92 149 86 142 86 128Z']);
+  if (beard === 4) add([bc, 'M100 113C90 106 78 110 72 116C66 120 60 118 60 111C52 118 58 128 68 127C82 126 94 121 100 117C106 121 118 126 132 127C142 128 148 118 140 111C140 118 134 120 128 116C122 110 110 106 100 113Z']);
+  if (beard === 5) add([bc, 'M56 92C62 104 70 112 84 110Q100 104 116 110C130 112 138 104 144 92C148 128 134 150 126 164Q116 186 100 198Q84 186 74 164C66 150 52 128 56 92Z'], [shade, both('M84 146Q90 170 98 188Q84 172 80 148Z')]);
+  if (beard === 3) add([bc, 'M56 92C62 104 70 112 84 110Q100 104 116 110C130 112 138 104 144 92C146 128 126 152 100 152C74 152 54 128 56 92Z']);
 
   // Mouth
-  const full = beard === 3 || beard === 5, m = full ? 1 : 0, line = full ? '#ffffff' : skin > 5 && dark ? '#e08a80' : '#7c2320';
+  const full = beard === 3 || beard === 5, m = full ? 1 : 0, line = full ? '#ffffff' : glow < 78 ? '#e08a80' : '#7c2320';
   if (mouth === 0) add([line, arc(85, 118 + m, 30, 5, 4)]);
   if (mouth === 1 || mouth === 6) add(['#7c2320', `M82 ${117 + m}L118 ${117 + m}Q116 134 100 134Q84 134 82 ${117 + m}Z`], ['#ffffff', `M85 ${118.5 + m}L115 ${118.5 + m}Q113 127 100 127Q87 127 85 ${118.5 + m}Z`]);
   if (mouth === 2) add([line, 'M88 124Q104 126 115 115L118 118Q106 131 88 128Z']);
@@ -153,46 +164,48 @@ export function avatarShapes(code) {
   if (mouth === 8) add([line, arc(85, 117, 30, 4, 4)], ['#2c8a3c', 'M70 121L128 126L128 129L70 124ZM84 122Q88 110 97 113Q96 122 84 122Z'], ['#c4203a', E(134, 126, 11, 10)], ['#7a1022', 'M126 124Q134 116 142 124Q134 121 126 124ZM128 130Q135 122 141 130Q135 127 128 130Z']);
 
   // Eyes
+  const ec = tone(11, eyeTone);
   const brow = hair === 0 || scarf ? HAIR[1] : hc;
   add(...brows(brow));
   if (dark && [0, 3, 5].includes(eyes)) add(['#ffffff', E(84, 93, 8, 8) + (eyes === 3 ? '' : E(116, 93, 8, 8))]);
-  if (eyes === 0) add(...eye(84), ...eye(116));
-  if (eyes === 1) for (const x of [84, 116]) add(['#ffffff', E(x, 93, 9, 9)], [INK, E(x, 94, 4.5, 5)], ['#ffffff', E(x + 1.5, 92, 1.5, 1.5)]);
+  if (eyes === 0) add(...eye(84, ec), ...eye(116, ec));
+  if (eyes === 1) for (const x of [84, 116]) add(['#ffffff', E(x, 93, 9, 9)], [INK, E(x, 94, 4.5, 5)], [ec, ec && E(x, 94, 3.8, 4.3)], [INK, ec && E(x, 94, 1.9, 2.3)], ['#ffffff', E(x + 1.5, 92, 1.5, 1.5)]);
   if (eyes === 2) add([INK, arc(76, 95, 16, -4, 4) + arc(108, 95, 16, -4, 4)]);
-  if (eyes === 3) add(...eye(84), [INK, arc(108, 92, 16, 3, 4)]);
-  if (eyes === 4) for (const x of [84, 116]) add(['#ffffff', `M${x - 9} 92L${x + 9} 92Q${x + 7} 101 ${x} 101Q${x - 7} 101 ${x - 9} 92Z`], [INK, E(x, 95.5, 4, 4)], [INK, R(x - 10, 89.5, 20, 3.5, 1.5)]);
-  if (eyes === 5) add(...eye(84), ...eye(116), [INK, 'M79 90L72 84L74.5 83L82 87ZM78 94L70 91L72 89L79 91ZM121 90L128 84L125.5 83L118 87ZM122 94L130 91L128 89L121 91Z']);
+  if (eyes === 3) add(...eye(84, ec), [INK, arc(108, 92, 16, 3, 4)]);
+  if (eyes === 4) for (const x of [84, 116]) add(['#ffffff', `M${x - 9} 92L${x + 9} 92Q${x + 7} 101 ${x} 101Q${x - 7} 101 ${x - 9} 92Z`], [INK, E(x, 95.5, 4, 4)], [ec, ec && E(x, 95.5, 3.4, 3.4)], [INK, ec && E(x, 95.5, 1.6, 1.8)], [INK, R(x - 10, 89.5, 20, 3.5, 1.5)]);
+  if (eyes === 5) add(...eye(84, ec), ...eye(116, ec), [INK, 'M79 90L72 84L74.5 83L82 87ZM78 94L70 91L72 89L79 91ZM121 90L128 84L125.5 83L118 87ZM122 94L130 91L128 89L121 91Z']);
 
-  if (eyes === 6) add(['#e2264d', eachOf([[84], [116]], x => `M${x} 103C${x - 16} 92 ${x - 10} 82 ${x} 89C${x + 10} 82 ${x + 16} 92 ${x} 103Z`)]);
-  if (eyes === 7) add([INK, star(84, 93, 12.5) + star(116, 93, 12.5)], [GOLD, star(84, 93, 9.5) + star(116, 93, 9.5)]);
-  if (eyes === 8) add(['#ffffff', E(84, 93, 10, 11) + E(116, 93, 10, 11)], ['#0a7a45', eachOf([[84], [116]], x => R(x - 5, 86, 10, 3) + R(x - 5, 86, 3, 8) + R(x - 5, 91.5, 10, 3) + R(x + 2, 91.5, 3, 8) + R(x - 5, 97, 10, 3) + R(x - 1.2, 83, 2.4, 20))]);
+  if (eyes === 6) add(...dye(ec, [['#e2264d', eachOf([[84], [116]], x => `M${x} 103C${x - 16} 92 ${x - 10} 82 ${x} 89C${x + 10} 82 ${x + 16} 92 ${x} 103Z`)]]));
+  if (eyes === 7) add(...dye(ec, [[INK, star(84, 93, 12.5) + star(116, 93, 12.5)], [GOLD, star(84, 93, 9.5) + star(116, 93, 9.5)]], GOLD));
+  if (eyes === 8) add(...dye(ec, [['#ffffff', E(84, 93, 10, 11) + E(116, 93, 10, 11)], ['#0a7a45', eachOf([[84], [116]], x => R(x - 5, 86, 10, 3) + R(x - 5, 86, 3, 8) + R(x - 5, 91.5, 10, 3) + R(x + 2, 91.5, 3, 8) + R(x - 5, 97, 10, 3) + R(x - 1.2, 83, 2.4, 20))]], '#0a7a45'));
 
   // Hair in front, then what is worn over it
   const cover = hat && underHat !== undefined ? underHat : front;
   if (scarf) add([hc, 'M50 100C48 50 74 32 100 32C126 32 152 50 150 100C152 122 140 144 122 152L146 168C130 186 70 186 54 168L78 152C60 144 48 122 50 100Z' + E(100, 98, 38, 41, true)], ['#0000001c', 'M78 152Q100 164 122 152L146 168Q100 182 54 168Z']);
   else add([hc, cover]);
 
-  if (glasses === 1) add([INK, lens(83, 15) + lens(117, 15) + R(97, 90, 6, 4, 1)], ['#ffffff33', E(83, 93, 11, 11) + E(117, 93, 11, 11)]);
-  if (glasses === 2) add([INK, 'M64 84L136 84L134 98C132 108 108 108 103 92L97 92C92 108 68 108 66 98Z'], ['#ffffff55', 'M71 88L80 88L74 100Q70 98 70 94ZM108 88L117 88L111 99Q108 96 107 92Z']);
-  if (glasses === 3) add([GOLD, lens(117, 16) + 'M131 99L134 99L138 150L135.5 150Z'], ['#ffffff33', E(117, 93, 12, 12)]);
-  if (glasses === 4) add([INK, 'M57 74L60 70L143 92L143 97Z' + 'M103 82Q117 78 130 86Q132 106 117 108Q102 106 103 82Z']);
+  const gt = tone(13, glassesTone), ht = tone(14, hatTone);
+  if (glasses === 1) add(...dye(gt, [[INK, lens(83, 15) + lens(117, 15) + R(97, 90, 6, 4, 1)], ['#ffffff33', E(83, 93, 11, 11) + E(117, 93, 11, 11)]]));
+  if (glasses === 2) add(...dye(gt, [[INK, 'M64 84L136 84L134 98C132 108 108 108 103 92L97 92C92 108 68 108 66 98Z'], ['#ffffff55', 'M71 88L80 88L74 100Q70 98 70 94ZM108 88L117 88L111 99Q108 96 107 92Z']]));
+  if (glasses === 3) add(...dye(gt, [[GOLD, lens(117, 16) + 'M131 99L134 99L138 150L135.5 150Z'], ['#ffffff33', E(117, 93, 12, 12)]]));
+  if (glasses === 4) add(...dye(gt, [[INK, 'M57 74L60 70L143 92L143 97Z' + 'M103 82Q117 78 130 86Q132 106 117 108Q102 106 103 82Z']]));
 
-  if (glasses === 5) add(['#ffffff', R(60, 82, 80, 23, 5)], [RED, R(65, 86, 31, 15, 3)], ['#1f9fe0', R(104, 86, 31, 15, 3)]);
-  if (glasses === 6) add(['#e85a9b', star(80, 93, 23) + star(120, 93, 23) + R(94, 90, 12, 4)], ['#ffd9ea', star(80, 93, 14) + star(120, 93, 14)], [INK, E(82, 94, 3.6, 4.4) + E(118, 94, 3.6, 4.4)]);
-  if (glasses === 7) add([GOLD, 'M52 82C70 70 88 78 100 86C112 78 130 70 148 82C152 104 134 116 116 110C108 107 104 102 100 102C96 102 92 107 84 110C66 116 48 104 52 82ZM144 82Q150 58 166 50Q168 70 150 92Z'], ['#7a2a8a', 'M56 84C72 75 88 82 100 90C112 82 128 75 144 84C146 101 132 111 117 106C109 103 105 98 100 98C95 98 91 103 83 106C68 111 54 101 56 84Z'], ['#ffffff', E(82, 94, 10, 6.5) + E(118, 94, 10, 6.5)], [INK, E(83, 94, 4, 5) + E(117, 94, 4, 5)], [GOLD, E(100, 84, 4, 5)]);
-  if (glasses === 8) add([GOLD, 'M58 82L142 82L142 87C142 104 132 112 121 112C109 112 105 100 103 91L97 91C95 100 91 112 79 112C68 112 58 104 58 87Z'], ['#5a3410', both('M63 87L94 87C92 99 89 108 79 108C70 108 63 101 63 87Z')], ['#ffd98a99', 'M69 90L79 90L70 101Q67 97 67 91ZM112 90L122 90L114 102Q111 97 110 91Z']);
+  if (glasses === 5) add(...dye(gt, [['#ffffff', R(60, 82, 80, 23, 5)], [RED, R(65, 86, 31, 15, 3)], ['#1f9fe0', R(104, 86, 31, 15, 3)]]));
+  if (glasses === 6) add(...dye(gt, [['#e85a9b', star(80, 93, 23) + star(120, 93, 23) + R(94, 90, 12, 4)], ['#ffd9ea', star(80, 93, 14) + star(120, 93, 14)], [INK, E(82, 94, 3.6, 4.4) + E(118, 94, 3.6, 4.4)]]));
+  if (glasses === 7) add(...dye(gt, [[GOLD, 'M52 82C70 70 88 78 100 86C112 78 130 70 148 82C152 104 134 116 116 110C108 107 104 102 100 102C96 102 92 107 84 110C66 116 48 104 52 82ZM144 82Q150 58 166 50Q168 70 150 92Z'], ['#7a2a8a', 'M56 84C72 75 88 82 100 90C112 82 128 75 144 84C146 101 132 111 117 106C109 103 105 98 100 98C95 98 91 103 83 106C68 111 54 101 56 84Z'], ['#ffffff', E(82, 94, 10, 6.5) + E(118, 94, 10, 6.5)], [INK, E(83, 94, 4, 5) + E(117, 94, 4, 5)], [GOLD, E(100, 84, 4, 5)]], '#7a2a8a'));
+  if (glasses === 8) add(...dye(gt, [[GOLD, 'M58 82L142 82L142 87C142 104 132 112 121 112C109 112 105 100 103 91L97 91C95 100 91 112 79 112C68 112 58 104 58 87Z'], ['#5a3410', both('M63 87L94 87C92 99 89 108 79 108C70 108 63 101 63 87Z')], ['#ffd98a99', 'M69 90L79 90L70 101Q67 97 67 91ZM112 90L122 90L114 102Q111 97 110 91Z']]));
 
-  if (hat === 1) add(['#0f8f66', 'M55 72C56 50 144 50 145 72L144 80C124 66 76 66 56 80Z'], ['#26c48bcc', 'M50 80C66 62 134 62 150 80C160 98 128 84 100 84C72 84 40 98 50 80Z'], ['#ffffff40', 'M62 76Q100 62 138 76L136 79Q100 67 64 79Z']);
-  if (hat === 2) add([INK, 'M64 62L60 6Q100 -2 140 6L136 62Z' + E(100, 62, 62, 10)], [RED, 'M62.5 44Q100 52 137.5 44L136.5 58Q100 66 63.5 58Z'], ['#ffffff22', 'M70 8L80 6L82 44L73 43Z']);
-  if (hat === 3) add(['#8a5426', 'M62 60C62 18 78 8 90 16Q100 22 110 16C122 8 138 18 138 60Z'], ['#4a2a10', 'M62 48Q100 58 138 48L138.5 60Q100 70 61.5 60Z'], ['#a86a34', 'M14 44C40 62 160 62 186 44C184 72 136 74 100 74C64 74 16 72 14 44Z']);
-  if (hat === 4) add([GOLD, 'M60 66L54 20L78 42L100 10L122 42L146 20L140 66Q100 74 60 66Z' + E(54, 19, 5, 5) + E(100, 9, 5, 5) + E(146, 19, 5, 5)], ['#d99a16', 'M59 56Q100 64 141 56L140 66Q100 74 60 66Z'], [RED, E(100, 48, 6, 7)], ['#1f5fae', E(76, 50, 4.5, 5) + E(124, 50, 4.5, 5)]);
-  if (hat === 5) add([RED, 'M52 70C48 26 76 14 100 14C124 14 152 26 148 70Z'], [CREAM, E(100, 12, 12, 11) + R(48, 56, 104, 19, 9)], [shade, [62, 78, 94, 110, 126].map(x => R(x, 58, 3, 15, 1.5)).join('')]);
-  if (hat === 6) add(['#1f9fe0', 'M66 62Q100 74 134 62L102 2L98 2Z'], [GOLD, E(88, 46, 5, 5) + E(108, 34, 5, 5) + E(112, 56, 5, 5) + E(98, 20, 4, 4)], ['#e85a9b', star(100, 12, 13) + arc(64, 59, 72, 5, 7)]);
-  if (hat === 7) add([RED, 'M56 64C54 26 84 4 118 10C150 16 168 48 166 82C158 78 154 60 140 50L144 64Z'], [shade, 'M140 50C134 38 124 30 112 28C126 36 134 46 137 60L144 64Z'], ['#ffffff', E(165, 88, 12, 12) + R(48, 55, 104, 20, 10)]);
-  if (hat === 8) add([INK, 'M34 66C30 40 52 14 100 12C148 14 170 40 166 66C150 60 124 62 100 62C76 62 50 60 34 66Z'], [GOLD, 'M34 66C50 60 76 62 100 62C124 62 150 60 166 66L166 61C150 55 124 57 100 57C76 57 50 55 34 61Z'], ['#ffffff', E(100, 31, 11, 10) + R(94, 37, 12, 8, 2) + both('M76 47L79 44L122 52L119 55Z')], [INK, E(96, 31, 2.8, 3.2) + E(104, 31, 2.8, 3.2)]);
-  if (hat === 9) add([CREAM, both('M60 50C36 52 20 36 24 6C32 24 44 30 62 32Z')], ['#9aa5ae', 'M54 68C52 30 74 14 100 14C126 14 148 30 146 68Q100 56 54 68Z'], ['#c98a3a', 'M94 14L106 14L107 62L93 62ZM52 60Q100 46 148 60L148 72Q100 58 52 72Z'], ['#6e4713', eachOf([[62, 63], [80, 59.5], [120, 59.5], [138, 63]], (x, y) => E(x, y, 2.6, 2.6))]);
-  if (hat === 10) add(['#ffe99a66', E(100, 18, 54, 17)], [GOLD, E(100, 18, 44, 11) + E(100, 18, 34, 5.5, true)], ['#fff7d6', arc(66, 23, 68, 3.5, 2.4)]);
-  if (hat === 11) add(['#7a1030', 'M62 58C54 24 80 10 100 12C120 10 146 24 138 58Z'], [GOLD, 'M58 66L50 24L70 40Q74 22 97 16L97 10L92 10L92 5L97 5L97 0L103 0L103 5L108 5L108 10L103 10L103 16Q126 22 130 40L150 24L142 66Q100 76 58 66Z'], ['#7a1030', both('M74 52Q80 32 95 25L95 55Q84 55 74 52Z')], ['#ffffff', 'M56 58Q100 68 144 58L143 71Q100 81 57 71Z'], [INK, eachOf([[66, 66], [83, 68], [100, 69], [117, 68], [134, 66]], (x, y) => E(x, y, 2, 3))], ['#2fc5e8', E(50, 23, 5, 5) + E(150, 23, 5, 5)]);
+  if (hat === 1) add(...dye(ht, [['#0f8f66', 'M55 72C56 50 144 50 145 72L144 80C124 66 76 66 56 80Z'], ['#26c48bcc', 'M50 80C66 62 134 62 150 80C160 98 128 84 100 84C72 84 40 98 50 80Z'], ['#ffffff40', 'M62 76Q100 62 138 76L136 79Q100 67 64 79Z']]));
+  if (hat === 2) add(...dye(ht, [[INK, 'M64 62L60 6Q100 -2 140 6L136 62Z' + E(100, 62, 62, 10)], [RED, 'M62.5 44Q100 52 137.5 44L136.5 58Q100 66 63.5 58Z'], ['#ffffff22', 'M70 8L80 6L82 44L73 43Z']]));
+  if (hat === 3) add(...dye(ht, [['#8a5426', 'M62 60C62 18 78 8 90 16Q100 22 110 16C122 8 138 18 138 60Z'], ['#4a2a10', 'M62 48Q100 58 138 48L138.5 60Q100 70 61.5 60Z'], ['#a86a34', 'M14 44C40 62 160 62 186 44C184 72 136 74 100 74C64 74 16 72 14 44Z']]));
+  if (hat === 4) add(...dye(ht, [[GOLD, 'M60 66L54 20L78 42L100 10L122 42L146 20L140 66Q100 74 60 66Z' + E(54, 19, 5, 5) + E(100, 9, 5, 5) + E(146, 19, 5, 5)], ['#d99a16', 'M59 56Q100 64 141 56L140 66Q100 74 60 66Z'], [RED, E(100, 48, 6, 7)], ['#1f5fae', E(76, 50, 4.5, 5) + E(124, 50, 4.5, 5)]]));
+  if (hat === 5) add(...dye(ht, [[RED, 'M52 70C48 26 76 14 100 14C124 14 152 26 148 70Z'], [CREAM, E(100, 12, 12, 11) + R(48, 56, 104, 19, 9)], [shade, [62, 78, 94, 110, 126].map(x => R(x, 58, 3, 15, 1.5)).join('')]]));
+  if (hat === 6) add(...dye(ht, [['#1f9fe0', 'M66 62Q100 74 134 62L102 2L98 2Z'], [GOLD, E(88, 46, 5, 5) + E(108, 34, 5, 5) + E(112, 56, 5, 5) + E(98, 20, 4, 4)], ['#e85a9b', star(100, 12, 13) + arc(64, 59, 72, 5, 7)]]));
+  if (hat === 7) add(...dye(ht, [[RED, 'M56 64C54 26 84 4 118 10C150 16 168 48 166 82C158 78 154 60 140 50L144 64Z'], [shade, 'M140 50C134 38 124 30 112 28C126 36 134 46 137 60L144 64Z'], ['#ffffff', E(165, 88, 12, 12) + R(48, 55, 104, 20, 10)]]));
+  if (hat === 8) add(...dye(ht, [[INK, 'M34 66C30 40 52 14 100 12C148 14 170 40 166 66C150 60 124 62 100 62C76 62 50 60 34 66Z'], [GOLD, 'M34 66C50 60 76 62 100 62C124 62 150 60 166 66L166 61C150 55 124 57 100 57C76 57 50 55 34 61Z'], ['#ffffff', E(100, 31, 11, 10) + R(94, 37, 12, 8, 2) + both('M76 47L79 44L122 52L119 55Z')], [INK, E(96, 31, 2.8, 3.2) + E(104, 31, 2.8, 3.2)]]));
+  if (hat === 9) add(...dye(ht, [[CREAM, both('M60 50C36 52 20 36 24 6C32 24 44 30 62 32Z')], ['#9aa5ae', 'M54 68C52 30 74 14 100 14C126 14 148 30 146 68Q100 56 54 68Z'], ['#c98a3a', 'M94 14L106 14L107 62L93 62ZM52 60Q100 46 148 60L148 72Q100 58 52 72Z'], ['#6e4713', eachOf([[62, 63], [80, 59.5], [120, 59.5], [138, 63]], (x, y) => E(x, y, 2.6, 2.6))]], '#9aa5ae'));
+  if (hat === 10) add(...dye(ht, [['#ffe99a66', E(100, 18, 54, 17)], [GOLD, E(100, 18, 44, 11) + E(100, 18, 34, 5.5, true)], ['#fff7d6', arc(66, 23, 68, 3.5, 2.4)]], GOLD));
+  if (hat === 11) add(...dye(ht, [['#7a1030', 'M62 58C54 24 80 10 100 12C120 10 146 24 138 58Z'], [GOLD, 'M58 66L50 24L70 40Q74 22 97 16L97 10L92 10L92 5L97 5L97 0L103 0L103 5L108 5L108 10L103 10L103 16Q126 22 130 40L150 24L142 66Q100 76 58 66Z'], ['#7a1030', both('M74 52Q80 32 95 25L95 55Q84 55 74 52Z')], ['#ffffff', 'M56 58Q100 68 144 58L143 71Q100 81 57 71Z'], [INK, eachOf([[66, 66], [83, 68], [100, 69], [117, 68], [134, 66]], (x, y) => E(x, y, 2, 3))], ['#2fc5e8', E(50, 23, 5, 5) + E(150, 23, 5, 5)]]));
   return out;
 }
 

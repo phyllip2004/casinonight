@@ -73,7 +73,7 @@ describe('avatars', () => {
   });
   it('accepts only real choices', async () => {
     const c = await join('Gus');
-    for (const avatar of ['', 'zzzzzzzzzzz', '0'.repeat(10), '0'.repeat(12), null, 5, '<svg></svg>', '9'.repeat(11)]) {
+    for (const avatar of ['', 'zzzzzzzzzzz', '0'.repeat(10), '0'.repeat(16), null, 5, '<svg></svg>', '9'.repeat(11)]) {
       expect(validAvatar(avatar)).toBe(false);
       expect((await call('/api/avatar', { avatar }, c)).status).toBe(400);
     }
@@ -192,7 +192,7 @@ describe('the bank', () => {
     expect((await wear(horned, 600_00)).data.me).toMatchObject({ avatar: dog, bank: 0, pets: { C: horned, D: dog }, owned: ['C.neck:2'] });
     expect((await wear(own, 0, true)).data.me).toMatchObject({ avatar: own, lead: null });
     expect(await shown()).toBe(own);
-    for (const bad of ['D', 'X0000000', dog + '0', 'Dzzzzzzz', 'd3010000']) expect(validAvatar(bad), bad).toBe(false);
+    for (const bad of ['D', 'X0000000', dog + '000000', 'Dzzzzzzz', 'd3010000']) expect(validAvatar(bad), bad).toBe(false);
   });
 });
 
