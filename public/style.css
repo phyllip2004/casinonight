@@ -267,6 +267,10 @@ dialog::backdrop { background: #04211acc; }
 
 #toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 9; background: var(--cream); color: var(--ink); font-weight: 600; padding: 12px 18px; border-radius: 12px; width: max-content; max-width: calc(100vw - 32px); box-shadow: 0 6px 24px #0006; }
 #toast:empty { display: none; }
+/* Gambling helpline */
+.helpline { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 20px; border: 2px solid #fff3d666; border-radius: 16px; padding: 14px 16px; margin-bottom: 22px; font-size: 15px; line-height: 1.4; }
+.helpline p { flex: 1 1 280px; } .helpline p b, .helpline p span { white-space: nowrap; } .helpline div { display: flex; gap: 10px; flex: 0 1 220px; } .helpline .btn { flex: 1; display: grid; place-content: center; text-decoration: none; }
+
 footer { background: var(--night); padding: 18px 16px; font-size: 14px; } footer p { max-width: 1208px; margin: auto; }
 
 @media (max-width: 480px) { .bar { gap: 14px; } .brand { font-size: 0; } .brand::before { content: 'CN'; font-size: 21px; } }

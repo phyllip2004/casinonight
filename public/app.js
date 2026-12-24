@@ -68,6 +68,9 @@ function board() {
 setInterval(() => { if (!document.hidden && $('#board')) loadBoard(); }, 20000);
 
 /* ---------- Pages ---------- */
+/** Wording and number checked against ncpgambling.org on 2026-12-24. The Android app hands tel: and sms: links to the phone. */
+const HELPLINE = `<aside class="helpline" aria-label="Help with gambling"><p>If you or anyone you know has a gambling problem, call or text <b>1-800-MY-RESET</b> <span>(1-800-697-3738)</span> for free, confidential, 24/7 support from the National Problem Gambling Helpline, across all 50 U.S. states.</p>
+  <div><a class="btn" href="tel:+18006973738">Call</a><a class="btn" href="sms:+18006973738">Text</a></div></aside>`;
 function welcome() {
   view.innerHTML = `<section class="poster"><div><div class="art">${POSTER}</div><div class="words"><h1>Casino Night</h1>
     <p class="lede">Everyone in the world starts the day with $500 of play money. Win as much as you can before midnight UTC. Lose it all and you are out until tomorrow.</p></div>
@@ -76,7 +79,7 @@ function welcome() {
       <label>Password<input id="password" name="password" type="password" autocomplete="new-password" minlength="8" required></label>
       <p id="hint">If you win, your username is posted on X.</p><p class="error" role="alert"></p>
       <button class="btn go" id="js">Start with $500</button><button class="link" type="button" id="swap">I already have an account</button></form></div></section>
-    <div class="wrap lobby"><section><h2>On the floor</h2><div class="tiles">${tiles()}</div></section><aside id="board">${board()}</aside></div>`;
+    <div class="wrap">${HELPLINE}<div class="lobby"><section><h2>On the floor</h2><div class="tiles">${tiles()}</div></section><aside id="board">${board()}</aside></div></div>`;
   let isNew = true;
   $('#swap').onclick = () => {
     isNew = !isNew;
@@ -102,9 +105,9 @@ const bust = () => `<div class="bust"><h2>You are out for today</h2><p>Everyone 
 
 function lobby() {
   const open = S.me.table && GAMES[S.me.table.game];
-  view.innerHTML = `<div class="wrap">${S.me.bust ? bust() : ''}${open ? `<p class="notice">You have an open round. <a href="#${S.me.table.game}">Go back to ${open.name.replace(/^[BCV]/, c => c.toLowerCase())}</a> to finish it.</p>` : ''}
+  view.innerHTML = `<div class="wrap">${S.me.bust ? bust() + HELPLINE : ''}${open ? `<p class="notice">You have an open round. <a href="#${S.me.table.game}">Go back to ${open.name.replace(/^[BCV]/, c => c.toLowerCase())}</a> to finish it.</p>` : ''}
     <a class="bankbar" href="#bank"><span>In your bank <b>${usd(S.me.bank)}</b></span><span class="btn">${S.me.balance > 50000 && !S.me.table ? `Cash out up to ${usd(S.me.balance - 50000)}` : 'Bank and shop'}</span></a>
-    <div id="jump"></div>
+    <div id="jump"></div>${S.me.bust ? '' : HELPLINE}
     <div class="lobby"><section><h2 id="pick">Pick a table</h2><div class="tiles">${tiles()}</div><div id="open-tables"></div></section><aside id="board">${board()}</aside></div>
     <p style="margin-top:24px">Playing as <b>${esc(S.me.username)}</b>. <a href="#avatar">Change your avatar or get a pet</a>. ${window.casinoDemo ? '' : '<button class="link" id="out-btn">Sign out</button>'}</p></div>`;
   if (!S.me.bust && !window.casinoDemo) social();
