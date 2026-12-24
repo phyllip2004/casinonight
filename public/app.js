@@ -37,8 +37,9 @@ const clock = () => { const s = Math.floor(left() / 1000); return [s / 3600, s /
 const profit = b => { const p = b - 50000; return !p ? 'Even' : `<span class="${p >= 0 ? 'up' : 'down'}">${p >= 0 ? 'Up' : 'Down'} ${usd(Math.abs(p))}</span>`; };
 function top() {
   $('#top').innerHTML = `<div class="bar"><a class="brand" href="#lobby" aria-label="Casino Night lobby">Casino Night</a>
-    <div class="stat">Resets in<b class="clock">${clock()}</b></div>
+    <button id="ping" class="btn"></button><div class="stat">Resets in<b class="clock">${clock()}</b></div>
     ${S.me ? `<a class="stat money" href="#bank" aria-label="Your money and bank"><b>${usd(S.me.balance)}</b>${profit(S.me.balance + S.me.cashed)}</a><a class="me" href="#avatar" aria-label="Change your avatar">${avatarSvg(S.me.avatar)}</a>` : ''}</div>`;
+  S.party?.ping();
 }
 let turning = false;
 setInterval(async () => {
@@ -80,7 +81,7 @@ function welcome() {
       <label>Password<input id="password" name="password" type="password" autocomplete="new-password" minlength="8" required></label>
       <p id="hint">If you win, your username is posted on X.</p><p class="error" role="alert"></p>
       <button class="btn go" id="js">Start with $500</button><button class="link" type="button" id="swap">I already have an account</button></form></div></section>
-    <div class="wrap">${HELPLINE}<div class="lobby"><section><h2>On the floor</h2><div class="tiles">${tiles()}</div></section><aside id="board">${board()}</aside></div></div>`;
+    <div class="wrap"><div class="lobby"><section><h2>On the floor</h2><div class="tiles">${tiles()}</div></section><aside id="board">${board()}</aside></div>${HELPLINE}</div>`;
   let isNew = true;
   $('#swap').onclick = () => {
     isNew = !isNew;
@@ -108,9 +109,9 @@ function lobby() {
   const open = S.me.table && GAMES[S.me.table.game];
   view.innerHTML = `<div class="wrap">${S.me.bust ? bust() + HELPLINE : ''}${open ? `<p class="notice">You have an open round. <a href="#${S.me.table.game}">Go back to ${open.name.replace(/^[BCV]/, c => c.toLowerCase())}</a> to finish it.</p>` : ''}
     <a class="bankbar" href="#bank"><span>In your bank <b>${usd(S.me.bank)}</b></span><span class="btn">${S.me.balance > 50000 && !S.me.table ? `Cash out up to ${usd(S.me.balance - 50000)}` : 'Bank and shop'}</span></a>
-    <div id="jump"></div>${S.me.bust ? '' : HELPLINE}
+    <div id="jump"></div>
     <div class="lobby"><section><h2 id="pick">Pick a table</h2><div class="tiles">${tiles()}</div><div id="open-tables"></div></section><aside id="board">${board()}</aside></div>
-    <p style="margin-top:24px">Playing as <b>${esc(S.me.username)}</b>. <a href="#avatar">Change your avatar or get a pet</a>. ${window.casinoDemo ? '' : '<button class="link" id="out-btn">Sign out</button>'}</p></div>`;
+    <p style="margin-top:24px">Playing as <b>${esc(S.me.username)}</b>. <a href="#avatar">Change your avatar or get a pet</a>. ${window.casinoDemo ? '' : '<button class="link" id="out-btn">Sign out</button>'}</p>${S.me.bust ? '' : HELPLINE}</div>`;
   if (!S.me.bust && !window.casinoDemo) social();
   if ($('#out-btn')) $('#out-btn').onclick = async () => { await api('logout', {}); S.me = null; show(); };
 }

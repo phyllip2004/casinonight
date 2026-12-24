@@ -311,9 +311,14 @@ footer { background: var(--night); padding: 18px 16px; font-size: 14px; } footer
 .seats .face, .seats i { width: 38px; height: 38px; margin-bottom: 3px; } .seats i { border: 2px dashed #fff3d680; border-radius: 50%; }
 .seats span span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .seats b { font-size: 13px; font-variant-numeric: tabular-nums; } .seats .you b { color: var(--gold); } .seats .you .face { outline: 2px solid var(--gold); }
-.last { display: flex; align-items: center; gap: 8px; padding: 7px 12px; background: #0003; text-align: left; font-size: 14px; }
-.last > span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .last strong { text-decoration: underline; }
-.last em { background: var(--red); color: #fff; font: 800 13px/22px Figtree, sans-serif; min-width: 22px; border-radius: 11px; text-align: center; padding: 0 6px; }
+/* The chat strip: the last two messages and a button that looks like one. */
+.last { display: flex; align-items: center; gap: 10px; min-height: 58px; padding: 7px 8px 7px 12px; background: var(--cream); color: var(--ink); text-align: left; font-size: 14px; line-height: 1.4; }
+.last > span { flex: 1; } .last > span > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .last i { opacity: .8; } .last > span > span:only-child { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.last strong { position: relative; display: flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 14px; border-radius: 10px; background: var(--red); color: #fff; font-size: 16px; }
+.last svg, #ping svg { width: 18px; height: 18px; flex: none; }
+.last em { background: var(--gold); color: var(--ink); font: 800 13px/22px Figtree, sans-serif; min-width: 22px; border-radius: 11px; text-align: center; padding: 0 6px; }
+.news .last { animation: news 1.2s ease-out; } @keyframes news { from { background: var(--gold); } }
+#ping { display: none; align-items: center; gap: 7px; min-height: 44px; padding: 0 12px; background: var(--gold); color: var(--ink); } .pinged #ping { display: flex; } .pinged .stat:not(.money) { display: none; }
 #chat { margin-top: 12px; height: min(720px, var(--h, calc(100dvh - 24px))); max-height: none; } #chat .hbody { flex: 1; }
 #who { list-style: none; padding: 0; margin: 0; } #who li { display: flex; align-items: center; gap: 10px; min-height: 48px; margin: 0; }
 #who .face { width: 36px; height: 36px; } #who span { flex: 1; overflow: hidden; text-overflow: ellipsis; } #who .btn { min-height: 44px; padding: 0 12px; }
