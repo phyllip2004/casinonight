@@ -15,6 +15,8 @@ export interface Day {
   biggestWin: number;
   /** Winnings moved to the bank today. They still count towards the score. */
   cashed?: number;
+  /** The highest score reached today. Missing until the first bet. */
+  peak?: number;
   /** Slot spins so far today, which decide the daily rewards. */
   spins?: number;
   /** The one unfinished round, if any. Holds hidden cards: never send it to a client as is. */

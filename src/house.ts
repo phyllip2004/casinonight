@@ -8,7 +8,11 @@ import { NotConnected, Refused, type XTokens, noPictures, postToX, testText, upl
 
 type WinnerRow = { day: string; username: string; balance: number; players: number; status: string; tries: number; avatar: string | null };
 type Ranked = { username: string; balance: number; avatar: string | null };
+/** `peak` is the highest score of the day, and `balance` the score now. */
+type Standing = Ranked & { peak: number };
 const withFace = <T extends Ranked>(r: T) => ({ ...r, avatar: r.avatar ?? defaultAvatar(r.username) });
+/** How many leaders the app lists, and how many of the biggest falls below them. */
+const LISTED = 10, FALLEN = 3;
 const MAX_TRIES = 30;
 const TEST_TRIES = 20;
 /** After this many failed tries the post goes out without its picture. */
@@ -35,6 +39,10 @@ export class House extends DurableObject<Env> {
     for (const table of ['scores', 'winners']) {
       const has = this.sql.exec<{ name: string }>(`SELECT name FROM pragma_table_info('${table}')`).toArray().some(c => c.name === 'avatar');
       if (!has) this.sql.exec(`ALTER TABLE ${table} ADD COLUMN avatar TEXT`);
+    }
+    if (!this.sql.exec("SELECT 1 FROM pragma_table_info('scores') WHERE name = 'peak'").toArray().length) {
+      this.sql.exec('ALTER TABLE scores ADD COLUMN peak INTEGER');
+      this.sql.exec('UPDATE scores SET peak = MAX(balance, ?)', START); // the best that is known of a day already under way
     }
     const early = env.EARLY_RESET, kv = ctx.storage.kv;
     if (early?.startsWith(today() + ':') && kv.get<{ label: string }>('reset')?.label !== early) {
@@ -73,15 +81,15 @@ export class House extends DurableObject<Env> {
     return next.access;
   }
 
-  async report(day: string, username: string, balance: number, at: number, avatar = defaultAvatar(username)) {
+  async report(day: string, username: string, balance: number, at: number, avatar = defaultAvatar(username), peak = Math.max(START, balance)) {
     if (this.testers.has(username.toLowerCase())) return;
     const reset = this.ctx.storage.kv.get<{ label: string; at: number }>('reset');
     if (reset?.label.startsWith(day + ':') && at < reset.at) return; // from before an early reset
     if (this.sql.exec('SELECT 1 FROM winners WHERE day = ?', day).toArray().length) return; // too late, day closed
     this.sql.exec(
-      `INSERT INTO scores (day, username, balance, at, avatar) VALUES (?, ?, ?, ?, ?)
-       ON CONFLICT DO UPDATE SET balance = excluded.balance, at = excluded.at, avatar = excluded.avatar
-       WHERE excluded.at >= scores.at`, day, username, balance, at, avatar);
+      `INSERT INTO scores (day, username, balance, at, avatar, peak) VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT DO UPDATE SET balance = excluded.balance, at = excluded.at, avatar = excluded.avatar, peak = excluded.peak
+       WHERE excluded.at >= scores.at`, day, username, balance, at, avatar, peak);
   }
 
   /** Shows a new avatar at once for anyone already ranked. */
@@ -97,8 +105,12 @@ export class House extends DurableObject<Env> {
 
   async leaderboard(username: string | null) {
     const day = today();
-    const top = this.sql.exec<Ranked>(
-      'SELECT username, balance, avatar FROM scores WHERE day = ? ORDER BY balance DESC, at LIMIT 20', day).toArray().map(withFace);
+    const top = this.sql.exec<Standing>(
+      'SELECT username, balance, peak, avatar FROM scores WHERE day = ? ORDER BY balance DESC, at LIMIT ?', day, LISTED).toArray().map(withFace);
+    // Whoever lost a fortune drops out of the leaders, so the biggest falls among the rest are listed too.
+    const fallen = this.sql.exec<Standing>(
+      `SELECT username, balance, peak, avatar FROM (SELECT * FROM scores WHERE day = ? ORDER BY balance DESC, at LIMIT -1 OFFSET ?)
+       WHERE peak > ? AND peak > balance ORDER BY peak - balance DESC, at LIMIT ?`, day, LISTED, START, FALLEN).toArray().map(withFace);
     const players = this.sql.exec<{ n: number }>('SELECT COUNT(*) n FROM scores WHERE day = ?', day).one().n;
     let rank: number | null = null;
     if (username) {
@@ -108,7 +120,7 @@ export class House extends DurableObject<Env> {
     }
     const champion = this.sql.exec<Ranked & { day: string }>(
       'SELECT day, username, balance, avatar FROM winners WHERE day = ?', today(Date.now() - 86_400_000)).toArray()[0] ?? null;
-    return { top, players, rank, champion: champion && { ...withFace(champion), profit: champion.balance - START } };
+    return { top, fallen, players, rank, champion: champion && { ...withFace(champion), profit: champion.balance - START } };
   }
 
   /** Closes every finished day, then sends any winner post still outstanding. Safe to run repeatedly. */

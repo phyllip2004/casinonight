@@ -59,13 +59,19 @@ async function loadBoard() {
   const el = $('#board');
   if (el) el.innerHTML = board();
 }
+/** Cents are dropped from $100,000 up, so that huge amounts fit on a phone. */
+const brief = c => usd(c < 1e7 ? c : Math.floor(c / 100) * 100);
+/** One place on the board: under the score, the day's peak and what playing on has cost since. */
+const standing = (p, place) => `<li class="${p.username === S.me?.username ? 'me' : ''}"><span>${place}</span>${avatarSvg(p.avatar)}<span class="who">${esc(p.username)}${p.peak ? `<small>Peak ${brief(p.peak)}</small>` : ''}</span>
+  <b>${usd(p.balance)}${p.peak > p.balance ? `<small class="lost">Down ${brief(p.peak - p.balance)}</small>` : ''}</b></li>`;
 function board() {
   const b = S.board;
   if (!b) return '';
   const c = b.champion;
   return (c ? `<div class="champ">${avatarSvg(c.avatar)}<div>${c.profit > 0 ? "Yesterday's winner" : 'The house won yesterday. Closest was'}<b>${esc(c.username)}</b>${c.profit > 0 ? `earned ${usd(c.profit)}` : `finished with ${usd(c.balance)}`}</div></div>` : '') +
-    `<div class="board"><h2>Today's leaders</h2>${b.top.length ? `<ol>${b.top.slice(0, 10).map((p, i) => `<li class="${p.username === S.me?.username ? 'me' : ''}"><span>${i + 1}</span>${avatarSvg(p.avatar)}<span>${esc(p.username)}</span><b>${usd(p.balance)}</b></li>`).join('')}</ol>` : '<p>Nobody has placed a bet yet today. First on the board gets the top spot.</p>'}
-    <p>${b.rank ? `You are number ${b.rank.toLocaleString('en-US')} of ${b.players.toLocaleString('en-US')}. ` : ''}${window.casinoDemo ? 'The other names here are samples. ' : ''}The leader at midnight UTC is announced on X. Money still on a table does not count.</p></div>`;
+    `<div class="board"><h2>Today's leaders</h2>${b.top.length ? `<ol>${b.top.slice(0, 10).map((p, i) => standing(p, i + 1)).join('')}</ol>` : '<p>Nobody has placed a bet yet today. First on the board gets the top spot.</p>'}
+    ${b.fallen?.length ? `<h3>Biggest falls today</h3><ul>${b.fallen.map(p => standing(p, '')).join('')}</ul>` : ''}
+    <p>${b.rank ? `You are number ${b.rank.toLocaleString('en-US')} of ${b.players.toLocaleString('en-US')}.${S.me?.peak ? ` Your peak today was ${usd(S.me.peak)}.` : ''} ` : ''}${window.casinoDemo ? 'The other names here are samples. ' : ''}The leader at midnight UTC is announced on X. Money still on a table does not count.</p></div>`;
 }
 setInterval(() => { if (!document.hidden && $('#board')) loadBoard(); }, 20000);
 
@@ -103,7 +109,7 @@ function welcome() {
   };
 }
 const tiles = (shared = false) => Object.entries(GAMES).map(([id, g]) => `<a class="tile" href="#${S.me ? id + (shared ? '/' + newTableId() : '') : 'lobby'}" style="--c:${g.color}${g.dark ? ';--t:#15241e' : ''}">${SCENES[id]}<div><h3>${g.name}</h3>${g.blurb}</div></a>`).join('');
-const bust = () => `<div class="bust"><h2>You are out for today</h2><p>Everyone gets a fresh $500 in</p><b class="clock">${clock()}</b></div>`;
+const bust = () => `<div class="bust"><h2>You are out for today</h2>${S.me.peak > 50000 ? `<p>At your best today you had ${usd(S.me.peak)}. Playing on cost you ${usd(S.me.peak - S.me.balance - S.me.cashed)}.</p>` : ''}<p>Everyone gets a fresh $500 in</p><b class="clock">${clock()}</b></div>`;
 
 function lobby() {
   const open = S.me.table && GAMES[S.me.table.game];

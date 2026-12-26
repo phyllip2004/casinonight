@@ -79,15 +79,19 @@ describe('avatars', () => {
     }
     expect((await call('/api/avatar', { avatar: '0'.repeat(11) })).status).toBe(401);
   });
-  it('adds avatars to a leaderboard created before they existed', async () => {
+  it('adds avatars and peaks to a leaderboard created before they existed', async () => {
     const old = E.HOUSE.getByName('old');
     await runInDurableObject(old, (_o, s) => {
       s.storage.sql.exec('ALTER TABLE scores DROP COLUMN avatar');
-      s.storage.sql.exec('INSERT INTO scores VALUES (?, ?, ?, ?)', today(), 'Veteran', 600_00, 1);
+      s.storage.sql.exec('ALTER TABLE scores DROP COLUMN peak');
+      s.storage.sql.exec('INSERT INTO scores VALUES (?, ?, ?, ?), (?, ?, ?, ?)', today(), 'Veteran', 600_00, 1, today(), 'Unlucky', 20_00, 2);
     });
     await runInDurableObject(old, async (o: any, s) => {
       const again = new o.constructor(s, E);
-      expect((await again.leaderboard(null)).top).toEqual([{ username: 'Veteran', balance: 600_00, avatar: defaultAvatar('Veteran') }]);
+      expect((await again.leaderboard(null)).top).toEqual([
+        { username: 'Veteran', balance: 600_00, peak: 600_00, avatar: defaultAvatar('Veteran') },
+        { username: 'Unlucky', balance: 20_00, peak: 500_00, avatar: defaultAvatar('Unlucky') },
+      ]);
     });
   });
 });
@@ -100,7 +104,7 @@ describe('play', () => {
     expect((await call('/api/play', { game: 'slots', bet: 1e12 }, c)).status).toBe(400);
     await runDurableObjectAlarm(E.PLAYER.getByName('carol'));
     const board = (await call('/api/leaderboard', undefined, c)).data;
-    expect(board.top).toContainEqual({ username: 'Carol', balance: r.data.me.balance, avatar: r.data.me.avatar });
+    expect(board.top).toContainEqual({ username: 'Carol', balance: r.data.me.balance, peak: r.data.me.peak, avatar: r.data.me.avatar });
     expect(board.rank).toBeGreaterThan(0);
   });
   it('cannot spend the same money twice in parallel', async () => {
@@ -193,6 +197,57 @@ describe('the bank', () => {
     expect((await wear(own, 0, true)).data.me).toMatchObject({ avatar: own, lead: null });
     expect(await shown()).toBe(own);
     for (const bad of ['D', 'X0000000', dog + '000000', 'Dzzzzzzz', 'd3010000']) expect(validAvatar(bad), bad).toBe(false);
+  });
+});
+
+describe("the day's peak", () => {
+  const put = (name: string, day: object) => runInDurableObject(E.PLAYER.getByName(name), (_o, s) => s.storage.kv.put('day', { day: today(), balance: 500_00, rounds: 3, biggestWin: 0, table: null, ...day }));
+  const me = async (c: string) => (await call('/api/me', undefined, c)).data.me;
+  /** Bets everything, again and again, until it is all gone. */
+  const loseIt = async (c: string) => {
+    for (let i = 0; i < 200; i++) {
+      const m = await me(c);
+      if (m.bust) return m;
+      vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 2000); // past the speed limit
+      await call('/api/play', { game: 'slots', bet: m.balance }, c);
+    }
+    throw new Error('never lost');
+  };
+
+  it('stays when the money is lost, reaches the board, and is wiped at the reset', async () => {
+    const c = await join('Petra');
+    expect((await me(c)).peak).toBe(500_00);
+    await put('petra', { balance: 900_00, cashed: 100_00, peak: 5_065_00, spins: 200 });
+    const m = await loseIt(c);
+    expect(m.peak).toBeGreaterThanOrEqual(5_065_00);
+    await runDurableObjectAlarm(E.PLAYER.getByName('petra'));
+    const b = (await call('/api/leaderboard')).data;
+    expect([...b.top, ...b.fallen].find((p: any) => p.username === 'Petra')).toMatchObject({ balance: m.balance + 100_00, peak: m.peak });
+    await put('petra', { day: yesterday, balance: 0, peak: 5_065_00 });
+    expect((await me(c)).peak).toBe(500_00);
+  });
+
+  it('counts cash-outs, and does not move when money is cashed out or put on a table', async () => {
+    const c = await join('Quinn');
+    await put('quinn', { balance: 900_00, cashed: 100_00 });
+    expect((await me(c)).peak).toBe(1_000_00);
+    await call('/api/cashout', { amount: 200_00 }, c);
+    expect((await me(c)).peak).toBe(1_000_00);
+    await call('/api/play', { game: 'holdem', action: 'deal', bet: 100_00 }, c);
+    expect(await me(c)).toMatchObject({ balance: 600_00, peak: 1_000_00 });
+  });
+
+  it('lists the biggest falls among those who are no longer leaders', async () => {
+    const board = E.HOUSE.getByName('falls');
+    for (let i = 0; i < 10; i++) await board.report(today(), 'Leader' + i, 600_00 + i, 1, undefined, 9_000_00);
+    await board.report(today(), 'Small', 0, 1, undefined, 700_00);
+    await board.report(today(), 'Huge', 0, 1, undefined, 8_000_00);
+    await board.report(today(), 'NeverUp', 0, 1);
+    await board.report(today(), 'Medium', 100_00, 1, undefined, 2_000_00);
+    await board.report(today(), 'Tiny', 0, 1, undefined, 501_00);
+    const { top, fallen } = await board.leaderboard(null);
+    expect(top).toHaveLength(10);
+    expect(fallen.map(p => p.username)).toEqual(['Huge', 'Medium', 'Small']);
   });
 });
 
@@ -309,7 +364,7 @@ describe('the daily close', () => {
     expect(x.pictures[1].length).toBeGreaterThan(20_000);
     const board = (await call('/api/leaderboard')).data;
     expect(board.champion).toMatchObject({ username: 'Champ', profit: 11_840_50 });
-    expect(board.top).toContainEqual({ username: 'Early', balance: 700_00, avatar: defaultAvatar('Early') });
+    expect(board.top).toContainEqual({ username: 'Early', balance: 700_00, peak: 700_00, avatar: defaultAvatar('Early') });
     await house().report(yesterday, 'TooLate', 99_999_00, 9);
     const left = await runInDurableObject(house(), (_o, s) => s.storage.sql.exec('SELECT * FROM scores WHERE day < ?', today()).toArray());
     expect(left).toEqual([]);

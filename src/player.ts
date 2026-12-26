@@ -1,12 +1,12 @@
 import { DurableObject } from 'cloudflare:workers';
 import { defaultAvatar, validAvatar } from '../public/avatar.js';
-import { type Bank, cashOut, dress, emptyBank, face, nextDay, publicBank, score } from './bank.ts';
+import { type Bank, cashOut, dress, emptyBank, face, nextDay, peak, publicBank, score } from './bank.ts';
 import { type Day, GameError, isBust, newDay, play, publicDay } from './engine/index.ts';
 import type { Env } from './index.ts';
 import { randomHex, secureRand, sha256, today } from './util.ts';
 
 interface Account { username: string; salt: string; hash: string }
-interface Score { username: string; avatar: string; balance: number; at: number }
+interface Score { username: string; avatar: string; balance: number; peak?: number; at: number }
 type Reply<T> = ({ ok: true } & T) | { ok: false; status: number; error: string };
 const no = (status: number, error: string) => ({ ok: false as const, status, error });
 
@@ -85,7 +85,7 @@ export class Player extends DurableObject<Env> {
 
   /** Everything the player's own screen needs. */
   private view(a: Account) {
-    const day = publicDay(this.day()); // before the bank, which it may add to
+    const d = this.day(), day = { ...publicDay(d), peak: peak(d) }; // before the bank, which it may add to
     return { username: a.username, avatar: this.avatar(a), self: this.self(a), ...day, ...publicBank(this.bank()) };
   }
 
@@ -147,10 +147,11 @@ export class Player extends DurableObject<Env> {
 
     // Synchronous from here to the last put: nothing else can run in between.
     try {
-      const { day, round } = play(this.day(), req, secureRand);
+      const before = this.day(), { day, round } = play(before, req, secureRand);
+      day.peak = Math.max(peak(before), peak(day));
       this.kv.put('day', day);
       // Money on the table is not counted until it is won back.
-      this.kv.put('score:' + day.day, { username: a.username, avatar: this.avatar(a), balance: score(day), at: now } satisfies Score);
+      this.kv.put('score:' + day.day, { username: a.username, avatar: this.avatar(a), balance: score(day), peak: day.peak, at: now } satisfies Score);
       if (!(await this.ctx.storage.getAlarm())) await this.ctx.storage.setAlarm(now + 3000);
       return { ok: true, json: JSON.stringify({ round, me: this.view(a) }) };
     } catch (e) {
@@ -163,7 +164,7 @@ export class Player extends DurableObject<Env> {
   override async alarm() {
     this.day(); // an early reset drops the score from before it
     for (const [key, s] of [...this.kv.list<Score>({ prefix: 'score:' })]) {
-      await this.env.HOUSE.getByName('house').report(key.slice(6), s.username, s.balance, s.at, this.avatar(this.kv.get<Account>('account')!));
+      await this.env.HOUSE.getByName('house').report(key.slice(6), s.username, s.balance, s.at, this.avatar(this.kv.get<Account>('account')!), s.peak);
       // Keep it if a newer bet landed while we were reporting.
       if (this.kv.get<{ at: number }>(key)?.at === s.at) this.kv.delete(key);
       else if (!(await this.ctx.storage.getAlarm())) await this.ctx.storage.setAlarm(Date.now() + 3000);
