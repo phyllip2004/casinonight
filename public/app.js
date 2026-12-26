@@ -36,9 +36,10 @@ const left = () => Math.max(0, S.resetsAt - Date.now() - S.skew);
 const clock = () => { const s = Math.floor(left() / 1000); return [s / 3600, s / 60 % 60, s % 60].map(n => String(Math.floor(n)).padStart(2, '0')).join(':'); };
 const profit = b => { const p = b - 50000; return !p ? 'Even' : `<span class="${p >= 0 ? 'up' : 'down'}">${p >= 0 ? 'Up' : 'Down'} ${usd(Math.abs(p))}</span>`; };
 function top() {
-  $('#top').innerHTML = `<div class="bar"><a class="brand" href="#lobby" aria-label="Casino Night lobby">Casino Night</a>
-    <button id="ping" class="btn"></button><div class="stat">Resets in<b class="clock">${clock()}</b></div>
-    ${S.me ? `<a class="stat money" href="#bank" aria-label="Your money and bank"><b>${usd(S.me.balance)}</b>${profit(S.me.balance + S.me.cashed)}</a><a class="me" href="#avatar" aria-label="Change your avatar">${avatarSvg(S.me.avatar)}</a>` : ''}</div>`;
+  const g = GAMES[S.game]; // at a table the bar holds the way out, the name of the game and the instructions, always in the same places
+  $('#top').innerHTML = `<div class="bar">${g ? `<a class="back" href="#${S.seat ? S.game : 'lobby'}" aria-label="${S.seat ? 'Leave this table' : 'Back to the lobby'}">←</a><div class="here"><h1>${g.name}</h1><span>Resets in <span class="clock">${clock()}</span></span></div><button id="ping" class="btn"></button>`
+    : `<a class="brand" href="#lobby" aria-label="Casino Night lobby">Casino Night</a><div class="stat">Resets in<b class="clock">${clock()}</b></div>`}
+    ${S.me ? `<a class="stat money" href="#bank" aria-label="Your money and bank"><b>${usd(S.me.balance)}</b>${profit(S.me.balance + S.me.cashed)}</a>${g ? '<button id="how" aria-label="Scoring and how to play">?</button>' : `<a class="me" href="#avatar" aria-label="Change your avatar">${avatarSvg(S.me.avatar)}</a>`}` : ''}</div>`;
   S.party?.ping();
 }
 let turning = false;
@@ -278,21 +279,26 @@ const KS = ['#1f5fae', '#b3261f', '#0d7a52', '#1b2622', '#7a2a8a'];
 /** Chip values grow with the player's money so a big stack never needs hundreds of taps. */
 const values = () => { const k = 10 ** Math.max(0, Math.floor(Math.log10(Math.max(1, S.me.balance / 500000)) + 1)); return [1, 5, 25, 100, 500].map(v => v * 100 * (S.me.balance < 500000 ? 1 : k)); };
 const short = c => { const d = c / 100; return d >= 1e9 ? d / 1e9 + 'B' : d >= 1e6 ? d / 1e6 + 'M' : d >= 1e3 ? d / 1e3 + 'K' : d; };
-const chips = pick => `<div class="chips">${values().map((v, i) => `<button class="chip ${pick && v === S.chip ? 'on' : ''}" ${pick ? `aria-pressed="${v === S.chip}"` : ''} style="--k:${KS[i]}" data-chip="${v}" aria-label="${pick ? 'Use' : 'Add'} ${usd(v)} chip" ${v > S.me.balance ? 'disabled' : ''}>${short(v)}</button>`).join('')}</div>`;
+const chips = (pick, off) => `<div class="chips">${values().map((v, i) => `<button class="chip ${pick && v === S.chip ? 'on' : ''}" ${pick ? `aria-pressed="${v === S.chip}"` : ''} style="--k:${KS[i]}" data-chip="${v}" aria-label="${pick ? 'Use' : 'Add'} ${usd(v)} chip" ${off || v > S.me.balance ? 'disabled' : ''}>${short(v)}</button>`).join('')}</div>`;
+
+/** The controls of every game: three rows of fixed height, pinned to the bottom of the screen. */
+const bar = (...rows) => `<div class="betbar"><div class="controls">${rows.join('')}</div></div>`;
 
 const table = {
   me: () => S.me,
   toast,
   chip: () => S.chip,
-  chips: () => { if (!values().includes(S.chip)) S.chip = values()[1]; return chips(true); },
+  bar,
+  /** Chips to place on a layout. With `on` false they only keep their place while a hand is played. */
+  chips: on => { if (!values().includes(S.chip)) S.chip = values()[1]; return chips(on, !on); },
   bet: () => S.bet,
   bets(label, share = 1) {
     const max = Math.floor(S.me.balance / share);
     table.max = max;
     if (S.me.balance >= 100 && S.bet) S.bet = Math.max(100, Math.min(S.bet, max)); // a cleared bet stays cleared
-    return `<div class="controls">${chips(false)}<div class="amount"><label><span>$</span><input id="bet" inputmode="decimal" aria-label="Bet in dollars" placeholder="0" value="${S.bet ? S.bet / 100 : ''}"></label>
-      <button class="btn quiet" data-bet="half">Half</button><button class="btn quiet" data-bet="double">Double</button><button class="btn quiet" data-bet="max">${share > 1 ? 'Max' : 'All in'}</button></div>
-      <div class="acts"><button class="btn go" data-a="go" ${max < 100 || !S.bet ? 'disabled' : ''}>${label}</button><button class="btn" data-bet="clear" ${S.bet ? '' : 'disabled'}>Clear bet</button></div></div>`;
+    return bar(chips(false), `<div class="amount"><label><span>$</span><input id="bet" inputmode="decimal" aria-label="Bet in dollars" placeholder="0" value="${S.bet ? S.bet / 100 : ''}"></label>
+      <button class="btn quiet" data-bet="half">Half</button><button class="btn quiet" data-bet="double">Double</button><button class="btn quiet" data-bet="max">${share > 1 ? 'Max' : 'All in'}</button></div>`,
+      `<div class="acts"><button class="btn go" data-a="go" ${max < 100 || !S.bet ? 'disabled' : ''}>${label}</button><button class="btn" data-bet="clear" ${S.bet ? '' : 'disabled'}>Clear bet</button></div>`);
   },
   async send(move) {
     const r = await api('play', { game: S.game, ...(S.party ? { shared: true } : {}), ...move });
@@ -318,12 +324,12 @@ const table = {
     if (S.me.bust && $('#game')) setTimeout(() => { if (S.me?.bust && S.game) location.hash = 'lobby'; }, 2600);
     // Refresh the bet controls, whose limits depend on the balance.
     const old = $('#bet');
-    if (old) { const go = $('#game [data-a=go]'), box = document.createElement('div'); box.innerHTML = table.bets(esc(go.textContent), S.game === 'holdem' ? 3 : 1); old.closest('.controls').replaceWith(box.firstChild); }
+    if (old) { const go = $('#game [data-a=go]'), box = document.createElement('div'); box.innerHTML = table.bets(esc(go.textContent), S.game === 'holdem' ? 3 : 1); old.closest('.betbar').replaceWith(box.firstChild); }
   },
 };
 /** The seats take up room on a phone, so a round scrolls them away if its cards would end up behind the buttons. */
 function reveal() {
-  const felt = $('#game .felt')?.getBoundingClientRect(), from = $('#game [data-top]')?.getBoundingClientRect() ?? felt, dock = $('#game > .controls, #game > .dock')?.getBoundingClientRect();
+  const felt = $('#game .felt')?.getBoundingClientRect(), from = $('#game [data-top]')?.getBoundingClientRect() ?? felt, dock = $('#game .betbar')?.getBoundingClientRect();
   if (!felt || !dock || ['roulette', 'craps', 'plinko'].includes(S.game)) return; // these scroll to their own wheel, dice or ball
   const by = Math.min(felt.bottom - dock.top + 8, from.top - 68);
   if (by > 0) scrollBy({ top: by, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
@@ -362,17 +368,19 @@ const today = () => new Date(Date.now() + S.skew).toISOString().slice(0, 10);
 function room(id, seat) {
   const g = GAMES[id];
   S.game = id;
-  view.innerHTML = `<div class="room"><div class="head"><a class="back" href="#${seat ? id : 'lobby'}" aria-label="${seat ? 'Leave this table' : 'Back to the lobby'}">←</a><h1>${g.name}</h1><button class="btn quiet" id="how">How to play</button></div>${S.party ? '<div id="party"></div>' : ''}<div id="game"></div></div>
-    <dialog id="help" aria-labelledby="help-title">${helpHtml(id, g.name)}</dialog>${S.party ? '<dialog id="chat" aria-label="Players and chat"></dialog>' : ''}`;
+  S.seat = seat;
+  top();
+  view.innerHTML = `<div class="room">${S.party ? '<div id="party"></div>' : ''}<div id="game"></div></div>
+    <dialog id="help" aria-labelledby="help-title"></dialog>${S.party ? '<dialog id="chat" aria-label="Players and chat"></dialog>' : ''}`;
   S.party?.mount();
   // The instructions lie over the table without touching it, so an open hand is just as it was.
   const help = $('#help');
-  $('#how').onclick = () => { help.showModal(); help.querySelector('.hbody').scrollTop = 0; };
+  $('#top').onclick = e => { if (e.target.closest('#how')) { help.innerHTML = helpHtml(id, g.name); help.showModal(); help.querySelector('.hbody').scrollTop = 0; } };
   help.onclick = e => { if (e.target === help || e.target.closest('[data-close]')) help.close(); };
   const el = $('#game'), act = g.play(el, table);
-  let fresh = false;
+  let fresh = false, moved = 0;
   el.onclick = async e => {
-    const b = e.target.closest('button');
+    const b = e.target.closest('button'), pinned = !!b?.closest('.betbar');
     if (!b || S.busy) return;
     if (b.dataset.chip) {
       if ($('#bet')) { setBet((fresh ? S.bet : 0) + +b.dataset.chip); fresh = true; }
@@ -381,9 +389,11 @@ function room(id, seat) {
     }
     if (b.dataset.bet) { fresh = true; return setBet({ half: S.bet / 2, double: S.bet * 2, max: table.max, clear: 0 }[b.dataset.bet]); }
     if (!b.dataset.a) return;
+    // Hit appears where Deal was, so the second half of a double tap must not count as a move.
+    if (pinned && Date.now() - moved < 350) return;
     S.busy = true;
     el.setAttribute('aria-busy', 'true');
-    try { await act(b.dataset.a, b); } finally { S.busy = false; fresh = false; el.removeAttribute('aria-busy'); if (S.next) table.commit(); }
+    try { await act(b.dataset.a, b); } finally { S.busy = false; fresh = false; if (pinned && !['clear', 'repeat'].includes(b.dataset.a)) moved = Date.now(); el.removeAttribute('aria-busy'); if (S.next) table.commit(); }
   };
   el.onchange = e => { if (e.target.id === 'bet') { const v = parseFloat(e.target.value.replace(/[$,\s]/g, '')); setBet(Number.isFinite(v) ? v * 100 : S.bet); fresh = true; } };
   el.onkeydown = e => { if (e.target.id === 'bet' && e.key === 'Enter') { e.target.blur(); el.querySelector('[data-a=go]')?.click(); } };
@@ -391,9 +401,9 @@ function room(id, seat) {
 
 function show() {
   if (S.next) { S.me = S.next; S.next = null; }
+  S.game = null;
   top();
   const [id, seat, part] = location.hash.slice(1).split('/');
-  S.game = null;
   clearInterval(pickTimer);
   const open = S.me && Object.hasOwn(GAMES, id) && !S.me.bust && (!S.me.table || S.me.table.game === id);
   const key = open && /^[0-9a-f]{8}$/.test(seat) ? id + '/' + seat : null;

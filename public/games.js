@@ -1,9 +1,11 @@
 /* One function per game. Each draws itself into `el` and talks to the server through `t`:
    t.send(move)   play a move, returns { round, me } or null if it was refused
    t.commit()     show the new balance once the result has been revealed
-   t.bets(label)  the shared chip and amount controls */
+   t.bets(label)  the bar for games with one bet: chips, amount, then play and clear
+   t.bar(chips, middle, bottom)  the same bar with its lower two rows filled in by the game
+   Every state of every game draws exactly one bar, so the buttons never move. */
 import { REDS, card, die, wheel, wheelAngle } from './art.js';
-import { REWARDS, SLOT_NAMES, SLOT_PAYS } from './pays.js';
+import { REWARDS, SLOT_NAMES } from './pays.js';
 import { THEMES, setTheme, slotSymbol, theme } from './themes.js';
 import { burst, celebrate, countUp } from './fx.js';
 
@@ -13,7 +15,9 @@ const wait = ms => new Promise(r => setTimeout(r, calm.matches ? 0 : ms));
 const cards = (list, opt = () => ({}), cls = '') => `<div class="cards ${cls}">${list.map((c, i) => card(c, opt(c, i))).join('')}</div>`;
 const say = (kind, big, small = '') => `<div class="say ${kind}" role="status"><b>${big}</b>${small ? `<span>${small}</span>` : ''}</div>`;
 const result = (r, small) => (r.net > 0 ? say('win', `You win ${usd(r.net)}`, small) : r.net < 0 ? say('lose', `You lose ${usd(-r.net)}`, small) : say('', 'Your money back', small));
-const acts = list => `<div class="controls"><div class="acts">${list.map(([a, label, off]) => `<button class="btn ${a === list[0][0] ? 'go' : ''}" data-a="${a}" ${off ? 'disabled' : ''}>${label}</button>`).join('')}</div></div>`;
+/** One row of the bar. Each move is [name, label, disabled]; the main one goes first. */
+const acts = (list, main = true) => `<div class="acts">${list.map(([a, label, off], i) => `<button class="btn ${main && !i ? 'go' : ''}" data-a="${a}" ${off ? 'disabled' : ''}>${label}</button>`).join('')}</div>`;
+const staked = (label, cents, extra = '') => `<div class="staked"><p>${label} <b>${usd(cents)}</b></p>${extra}</div>`;
 const TITLE = { win: 'Win', lose: 'Lose', push: 'Push', bust: 'Bust', blackjack: 'Blackjack' };
 
 export function blackjack(el, t) {
@@ -29,14 +33,14 @@ export function blackjack(el, t) {
     seen = total;
     el.innerHTML = `<div class="felt">` + (hands.length ? `
       <div class="seat"><p>Dealer${round ? `, ${round.dealerTotal}` : ''}</p>${cards(dealer, (_, i) => ({ delay: round ? Math.max(0, i - 1) * .25 : i * .12 + .06 }))}</div>
-      ${round ? result(round, hands.length === 1 ? TITLE[hands[0].outcome] : '') : say('', `${h.soft ? 'Soft ' : ''}${h.total}`, 'Dealer stands on 17')}
+      ${round ? result(round, hands.length === 1 ? TITLE[hands[0].outcome] : '') : say('', `${h.soft ? 'Soft ' : ''}${h.total}`)}
       <div class="hands ${hands.length > 1 ? 'many' : ''}">${hands.map((x, i) => `<div class="seat ${live && hands.length > 1 && i === s.active ? 'on' : ''}">
         ${cards(x.cards, (_, j) => (fresh && j >= x.cards.length - (x.cards.length === 2 ? 2 : 1) ? { delay: .01 + (x.cards.length === 2 ? j * .12 : 0) } : { cls: 'still' }))}
         <p>${live ? '' : TITLE[x.outcome] + ', '}${x.total}, bet ${usd(x.bet)}</p></div>`).join('')}</div>`
-      : `${cards([12, 24])}${say('', 'Beat the dealer to 21', 'Blackjack pays 3 to 2')}`) + '</div>' +
-      (live ? acts([['hit', 'Hit'], ['stand', 'Stand'],
-        ['double', 'Double', h.cards.length !== 2 || money < h.bet],
-        ...(h.cards.length === 2 && value(h.cards[0]) === value(h.cards[1]) && hands.length < 4 ? [['split', 'Split', money < h.bet]] : [])]) : t.bets('Deal'));
+      : `${cards([12, 24])}${say('', 'Beat the dealer to 21')}`) + '</div>' +
+      (live ? t.bar(t.chips(false), acts([['double', 'Double', h.cards.length !== 2 || money < h.bet],
+        ['split', 'Split', h.cards.length !== 2 || value(h.cards[0]) !== value(h.cards[1]) || hands.length > 3 || money < h.bet]], false),
+        acts([['hit', 'Hit'], ['stand', 'Stand']])) : t.bets('Deal'));
   };
   draw();
   return async a => {
@@ -57,10 +61,10 @@ export function holdem(el, t) {
     el.innerHTML = `<div class="felt">` + (player ? `
       <div class="seat"><p>Dealer</p>${cards(r ? r.dealer : [null, null])}</div>
       ${cards(board, (c, i) => (r && i < 3 ? { ...mark(c), cls: (mark(c).cls ?? '') + ' still' } : { ...mark(c), delay: i * .08 }), 'five')}
-      ${r ? result(r, text) : say('', s.hand, `Ante ${usd(s.ante)}`)}
+      ${r ? result(r, text) : say('', s.hand)}
       <div class="seat"><p>You</p>${cards(player, c => (r ? { ...mark(c), cls: (mark(c).cls ?? '') + ' still' } : {}))}</div>`
-      : `${cards([9, 22, 35])}${say('', "Texas hold'em against the dealer", 'Bet an ante, see the flop, then call or fold')}`) + '</div>' +
-      (s ? acts([['call', `Call ${usd(s.ante * 2)}`], ['fold', 'Fold']]) : t.bets('Deal', 3));
+      : `${cards([9, 22, 35])}${say('', 'Beat the dealer’s hand')}`) + '</div>' +
+      (s ? t.bar(t.chips(false), staked('Your ante', s.ante), acts([['call', `Call ${usd(s.ante * 2)}`], ['fold', 'Fold']])) : t.bets('Deal', 3));
   };
   draw();
   return async a => {
@@ -73,18 +77,17 @@ export function holdem(el, t) {
 }
 
 export function videopoker(el, t) {
-  const PAYS = [['Royal flush', 800], ['Straight flush', 50], ['Four of a kind', 25], ['Full house', 9], ['Flush', 6], ['Straight', 4], ['Three of a kind', 3], ['Two pair', 2], ['Jacks or better', 1]];
   let hold = new Set();
   const draw = (r, moved = true) => {
     const s = t.me().table, list = s?.cards ?? r?.cards ?? [8, 9, 10, 11, 12].map(x => x + 13);
-    el.innerHTML = `<div class="felt"><div class="pays">${PAYS.map(([n, p]) => `<div class="${r?.mult && r.hand === n ? 'hit' : ''}"><span>${n}</span><b>${p}x</b></div>`).join('')}</div>
+    el.innerHTML = `<div class="felt">
       <div class="cards vp">${list.map((c, i) => {
         const kept = hold.has(i), still = !moved || (r && kept);
         const opt = { cls: still ? 'still' : '', delay: still ? 0 : i * .07 };
         return card(c, s ? { ...opt, tag: 'button', attrs: `data-a="hold" data-i="${i}" aria-pressed="${kept}"`, cls: opt.cls + (kept ? ' hot' : ''), inner: kept ? '<span class="held">Hold</span>' : '' } : opt);
       }).join('')}</div>
-      ${r ? result(r, r.hand) : s ? say('', 'Tap the cards to hold', 'The rest are replaced once') : say('', 'Jacks or better', 'Five cards, one draw')}</div>` +
-      (s ? acts([['draw', 'Draw']]) : t.bets('Deal'));
+      ${r ? result(r, r.hand) : s ? say('', 'Tap the cards to hold') : say('', 'Jacks or better')}</div>` +
+      (s ? t.bar(t.chips(false), staked('Your bet', s.bet), acts([['draw', 'Draw'], ['clear', 'Clear bet', true]])) : t.bets('Deal'));
   };
   draw();
   return async (a, b) => {
@@ -119,16 +122,13 @@ export function slots(el, t) {
   const column = (grid, c) => Array.from({ length: size }, (_, r) => grid[r * size + c]);
   const cells = list => list.map(s => `<div class="cell">${slotSymbol(s)}</div>`).join('');
   let shown;
-  const pays = () => (size === 3
-    ? `<div class="pays">${SLOT_NAMES.map((n, i) => `<div>${slotSymbol(n)}<span>Three</span><b>${SLOT_PAYS[3][i][0]}x</b></div>`).join('')}</div>`
-    : `<table class="pay5"><thead><tr><th scope="col">In a row</th><th scope="col">3</th><th scope="col">4</th><th scope="col">5</th></tr></thead><tbody>${SLOT_NAMES.map((n, i) => `<tr><th scope="row">${slotSymbol(n)}</th>${SLOT_PAYS[5][i].map(p => `<td>${p.toLocaleString('en-US')}x</td>`).join('')}</tr>`).join('')}</tbody></table>`);
   const draw = () => {
     shown ??= Array.from({ length: size * size }, pick);
     el.innerHTML = `<div class="felt slots ${theme()}"><div class="scene" aria-hidden="true">${THEMES[theme()].scene}</div><div id="reward">${rewardBar(t.me().spins ?? 0)}</div>
-      <div class="sizes" role="group" aria-label="Machine">${[3, 5].map(n => `<button class="spot ${n === size ? 'on' : ''}" aria-pressed="${n === size}" data-a="size" data-n="${n}">${n} x ${n}</button>`).join('')}</div>
-      <div class="themes" role="group" aria-label="Theme">${Object.entries(THEMES).map(([id, x]) => `<button class="spot ${id === theme() ? 'on' : ''}" aria-pressed="${id === theme()}" data-a="theme" data-theme="${id}">${slotSymbol('seven', id)}${x.name}</button>`).join('')}</div>
       <div class="machine" data-top><div class="reels" style="--n:${size}">${Array.from({ length: size }, (_, c) => `<div class="reel"><div>${cells(column(shown, c))}</div></div>`).join('')}<svg class="lines" viewBox="0 0 ${size} ${size}" aria-hidden="true"></svg></div></div>
-      <div id="out">${say('', 'Match 3 in any line', 'Rows, columns and both diagonals count')}</div></div>${t.bets('Spin')}<div class="felt list slots ${theme()}">${pays()}</div>`;
+      <div id="out">${say('', 'Match 3 in any line')}</div>
+      <div class="sizes" role="group" aria-label="Machine">${[3, 5].map(n => `<button class="spot ${n === size ? 'on' : ''}" aria-pressed="${n === size}" data-a="size" data-n="${n}">${n} x ${n}</button>`).join('')}</div>
+      <div class="themes" role="group" aria-label="Theme">${Object.entries(THEMES).map(([id, x]) => `<button class="spot ${id === theme() ? 'on' : ''}" aria-pressed="${id === theme()}" data-a="theme" data-theme="${id}">${slotSymbol('seven', id)}${x.name}</button>`).join('')}</div></div>${t.bets('Spin')}`;
   };
   draw();
   return async (a, b) => {
@@ -194,14 +194,14 @@ function layout(t) {
     tag: key => (placed[key] ? `<em>${usd(placed[key])}</em>` : ''),
   };
 }
-const layoutBar = (t, l, label, can) => `<div class="controls">${t.chips()}<div class="acts"><button class="btn go" data-a="go" ${can ? '' : 'disabled'}>${label}${l.total() ? ` ${usd(l.total())}` : ''}</button>
-  <button class="btn" data-a="clear" ${l.total() ? '' : 'disabled'}>Clear bet</button>${l.canRepeat() ? '<button class="btn" data-a="repeat">Repeat</button>' : ''}</div></div>`;
+const layoutBar = (t, l, label, can, down = 0) => t.bar(t.chips(true), staked('Your bet', l.total() + down, `<button class="btn quiet" data-a="repeat" ${l.canRepeat() ? '' : 'disabled'}>Repeat last bet</button>`),
+  acts([['go', label, !can], ['clear', 'Clear bet', !l.total()]]));
 
 export function roulette(el, t) {
   const l = layout(t);
   let angle = 0, ball = null, won = new Set();
   const spot = (key, label, cls = '', style = '') => `<button class="spot ${cls} ${won.has(key) ? 'won' : ''}" style="${style}" data-a="spot" data-k="${key}">${label}${l.tag(key)}</button>`;
-  el.innerHTML = `<div class="felt"><div class="wheelbox">${wheel()}</div><div id="out">${say('', 'Place your bets', 'Pick a chip, then tap the table')}</div><div id="tbl"></div></div><div id="bar" class="dock"></div>`;
+  el.innerHTML = `<div class="felt"><div class="wheelbox">${wheel()}</div><div id="out">${say('', 'Pick a chip, then tap the table')}</div><div id="tbl"></div></div><div id="bar"></div>`;
   const $ = s => el.querySelector(s);
   const draw = () => {
     $('#tbl').innerHTML = `<div class="rt">${spot('number:0', '0', 'zero')}${Array.from({ length: 36 }, (_, i) => i + 1).map(n => spot('number:' + n, n, 'n' + (REDS.has(n) ? ' red' : ''), `--n:${Math.ceil(n / 3)};--m:${(n - 1) % 3 + 1}`)).join('')}
@@ -239,16 +239,16 @@ export function roulette(el, t) {
 
 export function craps(el, t) {
   const l = layout(t);
-  let dice = [3, 4], out = say('', 'Come-out roll', 'Pick a chip, then tap a bet'), won = new Set();
+  let dice = [3, 4], out = say('', 'Pick a chip, then tap a bet'), won = new Set();
   const draw = rolling => {
     const s = t.me().table;
-    const spot = (k, name, note, cls = '', off = false) => `<button class="spot ${cls} ${won.has(k) ? 'won' : ''}" data-a="spot" data-k="${k}" ${off ? 'disabled' : ''}>${name}<small>${note}</small>${s && s.line === k ? `<em>${usd(s.bet)}</em>` : k === 'odds' && s?.odds ? `<em>${usd(s.odds + (l.get().odds ?? 0))}</em>` : l.tag(k)}</button>`;
+    const spot = (k, name, note, cls = '', off = false) => `<button class="spot ${cls} ${won.has(k) ? 'won' : ''}" data-a="spot" data-k="${k}" ${off ? 'disabled' : ''}>${name}${note && `<small>${note}</small>`}${s && s.line === k ? `<em>${usd(s.bet)}</em>` : k === 'odds' && s?.odds ? `<em>${usd(s.odds + (l.get().odds ?? 0))}</em>` : l.tag(k)}</button>`;
     el.innerHTML = `<div class="felt"><div class="dice ${rolling ? 'roll' : ''}">${dice.map(die).join('')}</div>
       <p class="puck">${s?.point ? `Point is <b>${s.point}</b>` : 'No point set'}</p>${out}
-      <div class="craps">${spot('pass', 'Pass line', 'Pays 1 to 1', 'w', !!s)}${spot('dont', "Don't pass", 'Pays 1 to 1', 'w', !!s)}
-      ${spot('odds', 'Odds on the point', s?.point ? `No house edge, up to ${usd(s.bet * 3)}` : 'Opens once a point is set', 'f', !s?.point || s.odds >= s.bet * 3)}
-      ${spot('field', 'Field: 2, 3, 4, 9, 10, 11, 12', '1 to 1. Pays 2 to 1 on 2, 3 to 1 on 12', 'f')}
-      ${spot('seven', 'Any 7', '4 to 1')}${spot('craps', 'Any craps', '7 to 1')}${spot('yo', 'Eleven', '15 to 1')}</div></div>` + layoutBar(t, l, 'Roll', l.total() || s);
+      <div class="craps">${spot('pass', 'Pass line', '', 'w', !!s)}${spot('dont', "Don't pass", '', 'w', !!s)}
+      ${spot('odds', 'Odds on the point', s?.point ? `Up to ${usd(s.bet * 3)}` : 'Opens once a point is set', 'f', !s?.point || s.odds >= s.bet * 3)}
+      ${spot('field', 'Field', '2, 3, 4, 9, 10, 11, 12', 'f')}
+      ${spot('seven', 'Any 7', '')}${spot('craps', 'Any craps', '2, 3, 12')}${spot('yo', 'Eleven', '')}</div></div>` + layoutBar(t, l, 'Roll', l.total() || s, s ? s.bet + s.odds : 0);
   };
   draw();
   return async (a, b) => {
@@ -288,8 +288,8 @@ export function baccarat(el, t) {
   let on = 'player';
   const draw = r => {
     const side = (name, i) => `<div class="seat"><p>${name[0].toUpperCase() + name.slice(1)}${r ? `, ${r.totals[i]}` : ''}</p>${cards(r ? r[name] : [null, null], (_, j) => ({ delay: r ? (j * 2 + i) * .22 : 0 }))}</div>`;
-    el.innerHTML = `<div class="felt"><div class="duo">${side('player', 0)}${side('banker', 1)}</div><div id="out">${r ? say('', 'Dealing') : say('', 'Closest to nine wins', 'Pick a side')}</div>
-      <div class="bac">${[['player', 'Player', '1 to 1'], ['tie', 'Tie', '8 to 1'], ['banker', 'Banker', '0.95 to 1']].map(([k, n, p]) => `<button class="spot ${on === k ? 'on' : ''}" aria-pressed="${on === k}" data-a="side" data-k="${k}">${n}<small>${p}</small></button>`).join('')}</div></div>${t.bets('Deal')}`;
+    el.innerHTML = `<div class="felt"><div class="duo">${side('player', 0)}${side('banker', 1)}</div><div id="out">${r ? say('', 'Dealing') : say('', 'Pick a side')}</div>
+      <div class="bac">${[['player', 'Player'], ['tie', 'Tie'], ['banker', 'Banker']].map(([k, n]) => `<button class="spot ${on === k ? 'on' : ''}" aria-pressed="${on === k}" data-a="side" data-k="${k}">${n}</button>`).join('')}</div></div>${t.bets('Deal')}`;
   };
   draw();
   return async (a, b) => {
@@ -308,13 +308,13 @@ export function plinko(el, t) {
   let risk = 'medium';
   const X = (row, i) => 260 + (i - row / 2) * 38, Y = row => 30 + row * 31;
   const color = m => (m >= 10 ? '#e23b34' : m >= 2 ? '#e0701f' : m >= 1 ? '#b98a12' : '#2f6fd6');
-  const draw = (out = say('', 'Drop the ball', 'The edges pay the most')) => {
+  const draw = (out = say('', 'Drop the ball')) => {
     const mults = [...half[risk], ...half[risk].slice(0, -1).reverse()];
     el.innerHTML = `<div class="felt"><svg class="plinko" viewBox="0 0 520 450" role="img" aria-label="Plinko board">
       ${Array.from({ length: 12 }, (_, r) => Array.from({ length: r + 2 }, (_, i) => `<circle cx="${X(r + 1, i)}" cy="${Y(r + 1)}" r="5" fill="#fff3d6"/>`).join('')).join('')}
       ${mults.map((m, i) => `<g data-s="${i}"><rect x="${X(12, i) - 17.5}" y="412" width="35" height="34" rx="6" fill="${color(m)}"/><text x="${X(12, i)}" y="434" text-anchor="middle" font-size="${m >= 100 ? 14 : 15}" font-weight="800" fill="#fff">${m}</text></g>`).join('')}
       <circle id="ball" cx="260" cy="14" r="11" fill="#ffc93c" stroke="#8a5a08" stroke-width="2"/></svg><div id="out">${out}</div>
-      <div class="bac">${Object.keys(half).map(k => `<button class="spot ${risk === k ? 'on' : ''}" aria-pressed="${risk === k}" data-a="risk" data-k="${k}">${k[0].toUpperCase() + k.slice(1)} risk<small>Up to ${half[k][0]}x</small></button>`).join('')}</div></div>${t.bets('Drop')}`;
+      <div class="bac">${Object.keys(half).map(k => `<button class="spot ${risk === k ? 'on' : ''}" aria-pressed="${risk === k}" data-a="risk" data-k="${k}">${k[0].toUpperCase() + k.slice(1)} risk</button>`).join('')}</div></div>${t.bets('Drop')}`;
   };
   draw();
   return async (a, b) => {
