@@ -40,6 +40,18 @@ describe('Casino Night inside Hi-Low', () => {
     expect((await call('/api/me', { cookie: mixed })).status).toBe(401);
     expect((await call('/', { cookie: mixed })).headers.get('set-cookie')).toContain('casino=Quiet_Sam.');
   });
+  it('passes remixes on to Hi-Low, and nothing else', async () => {
+    const { cookie } = await enter('a'), get = async (path: string) => { const r = await call(path, { cookie }); return [r.status, await r.json()]; };
+    expect((await call('/api/remixes')).status).toBe(401);
+    expect(await get('/api/remixes')).toMatchObject([200, { path: '/api/v1/app/gallery', method: 'GET' }]);
+    expect(await get('/api/remixes/abc_1-2')).toMatchObject([200, { path: '/api/v1/app/creations/abc_1-2' }]);
+    expect(await get('/api/remixes/bad')).toEqual([404, { error: 'Something went wrong. Try again.' }]);
+    for (const path of ['/api/remixes/a/b', '/api/remixes/a%2Fb', '/api/remixes/a/report', '/api/remixesx']) expect((await get(path))[0], path).toBe(404);
+    const post = (path: string, headers = {}) => call(path, { method: 'POST', body: { name: [1, 2] }, cookie, headers });
+    expect(await (await post('/api/remixes')).json()).toMatchObject({ path: '/api/v1/app/creations', body: { name: [1, 2] } });
+    expect(await (await post('/api/remixes/abc/report')).json()).toMatchObject({ path: '/api/v1/app/creations/abc/report' });
+    expect((await post('/api/remixes', { origin: 'https://evil.test' })).status).toBe(403);
+  });
   it('keeps players without chat away from shared tables', async () => {
     const { cookie } = await enter('b');
     const sit = (cookie: string) => call('/api/table?game=slots&table=0123abcd', { cookie, headers: { upgrade: 'websocket' } });

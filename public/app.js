@@ -3,6 +3,7 @@ import { avatarSvg, bill, freeChoices, fullCode, partValue, partsOf, randomAvata
 import { GAMES, usd } from './games.js';
 import { helpHtml } from './help.js';
 import { PETS, PET_PRICE, adoption, newPet } from './pets.js';
+import { remixPage } from './remix.js';
 import { moreOf } from './shapes.js';
 import { joinTable, newTableId, tableCard } from './table.js';
 
@@ -404,6 +405,7 @@ function show() {
   if (!S.me) return welcome();
   if (id === 'avatar') return avatarPage(seat, part);
   if (id === 'bank') return bankPage();
+  if (HILOW && id === 'remix') return remixPage(view, { api, toast, me: () => S.me, lost: () => { S.me = null; show(); } }, seat, part);
   if (open && window.casinoDemo) return room(id);
   if (open && !key && seat !== 'alone') return picker(id);
   if (open) {

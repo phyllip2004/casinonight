@@ -4,7 +4,8 @@
    t.bets(label)  the shared chip and amount controls */
 import { REDS, card, die, wheel, wheelAngle } from './art.js';
 import { REWARDS, SLOT_NAMES, SLOT_PAYS } from './pays.js';
-import { THEMES, setTheme, slotSymbol, theme } from './themes.js';
+import { THEMES, look, setTheme, slotSymbol, theme } from './themes.js';
+import { nowPlaying } from './remix.js';
 import { burst, celebrate, countUp } from './fx.js';
 
 export const usd = c => '$' + (c / 100).toLocaleString('en-US', { minimumFractionDigits: c % 100 ? 2 : 0, maximumFractionDigits: 2 });
@@ -114,7 +115,14 @@ function rewardBar(spins) {
     <div class="steps">${REWARDS.map(([n, a]) => `<span class="${n <= spins ? 'got' : n === at ? 'next' : ''}">${usd(a)}</span>`).join('')}</div></div>`;
 }
 
+/** Inside Hi-Low the machine has no choices of its own. They are the pieces that remixes are made of. */
+const HILOW = globalThis.document?.documentElement.dataset.hilow;
+const slotChoices = () => HILOW ? `<div class="mixed"><span>${nowPlaying()}</span><button class="btn" data-a="remixes">Remixes</button></div>`
+  : `<div class="sizes" role="group" aria-label="Machine">${[3, 5].map(n => `<button class="spot ${n === size ? 'on' : ''}" aria-pressed="${n === size}" data-a="size" data-n="${n}">${n} x ${n}</button>`).join('')}</div>
+      <div class="themes" role="group" aria-label="Theme">${Object.entries(THEMES).map(([id, x]) => `<button class="spot ${id === theme() ? 'on' : ''}" aria-pressed="${id === theme()}" data-a="theme" data-theme="${id}">${slotSymbol('seven', id)}${x.name}</button>`).join('')}</div>`;
+
 export function slots(el, t) {
+  if (HILOW) size = look().size === '5x5' ? 5 : 3;
   const pick = () => SLOT_NAMES[Math.floor(Math.random() * 8)];
   const column = (grid, c) => Array.from({ length: size }, (_, r) => grid[r * size + c]);
   const cells = list => list.map(s => `<div class="cell">${slotSymbol(s)}</div>`).join('');
@@ -124,23 +132,24 @@ export function slots(el, t) {
     : `<table class="pay5"><thead><tr><th scope="col">In a row</th><th scope="col">3</th><th scope="col">4</th><th scope="col">5</th></tr></thead><tbody>${SLOT_NAMES.map((n, i) => `<tr><th scope="row">${slotSymbol(n)}</th>${SLOT_PAYS[5][i].map(p => `<td>${p.toLocaleString('en-US')}x</td>`).join('')}</tr>`).join('')}</tbody></table>`);
   const draw = () => {
     shown ??= Array.from({ length: size * size }, pick);
-    el.innerHTML = `<div class="felt slots ${theme()}"><div class="scene" aria-hidden="true">${THEMES[theme()].scene}</div><div id="reward">${rewardBar(t.me().spins ?? 0)}</div>
-      <div class="sizes" role="group" aria-label="Machine">${[3, 5].map(n => `<button class="spot ${n === size ? 'on' : ''}" aria-pressed="${n === size}" data-a="size" data-n="${n}">${n} x ${n}</button>`).join('')}</div>
-      <div class="themes" role="group" aria-label="Theme">${Object.entries(THEMES).map(([id, x]) => `<button class="spot ${id === theme() ? 'on' : ''}" aria-pressed="${id === theme()}" data-a="theme" data-theme="${id}">${slotSymbol('seven', id)}${x.name}</button>`).join('')}</div>
-      <div class="machine" data-top><div class="reels" style="--n:${size}">${Array.from({ length: size }, (_, c) => `<div class="reel"><div>${cells(column(shown, c))}</div></div>`).join('')}<svg class="lines" viewBox="0 0 ${size} ${size}" aria-hidden="true"></svg></div></div>
-      <div id="out">${say('', 'Match 3 in any line', 'Rows, columns and both diagonals count')}</div></div>${t.bets('Spin')}<div class="felt list slots ${theme()}">${pays()}</div>`;
+    el.innerHTML = `<div class="felt slots ${look().scene}"><div class="scene" aria-hidden="true">${THEMES[look().scene].scene}</div><div id="reward">${rewardBar(t.me().spins ?? 0)}</div>
+      ${slotChoices()}
+      <div class="machine ${look().machine}" data-top><div class="reels" style="--n:${size}">${Array.from({ length: size }, (_, c) => `<div class="reel"><div>${cells(column(shown, c))}</div></div>`).join('')}<svg class="lines" viewBox="0 0 ${size} ${size}" aria-hidden="true"></svg></div></div>
+      <div id="out">${say('', 'Match 3 in any line', 'Rows, columns and both diagonals count')}</div></div>${t.bets('Spin')}<div class="felt list slots ${look().scene}">${pays()}</div>`;
   };
   draw();
   return async (a, b) => {
     if (a === 'size') { size = +b.dataset.n; shown = null; draw(); el.querySelector(`[data-n="${size}"]`).focus({ preventScroll: true }); return; }
     if (a === 'theme') { setTheme(b.dataset.theme); draw(); el.querySelector(`[data-theme=${theme()}]`).focus({ preventScroll: true }); return; }
+    if (a === 'remixes') { location.hash = 'remix'; return; }
     const bet = t.bet(), r = await t.send({ bet, size });
     if (!r) return;
     const { grid, wins, mult, won, reward, spins } = r.round, $ = s => el.querySelector(s), machine = $('.machine');
-    const sizes = [...el.querySelectorAll('.sizes button, .themes button')];
+    const sizes = [...el.querySelectorAll('.sizes button, .themes button, .mixed button')];
     sizes.forEach(x => (x.disabled = true));
     $('.lines').innerHTML = '';
-    machine.className = 'machine spin';
+    const cased = 'machine ' + look().machine;
+    machine.className = cased + ' spin';
     $('#out').innerHTML = say('', 'Good luck');
     await Promise.all([...el.querySelectorAll('.reel')].map(async (reel, c) => {
       const list = [...column(grid, c), ...Array.from({ length: 12 + c * 5 }, pick), ...column(shown, c)];
@@ -152,7 +161,7 @@ export function slots(el, t) {
     shown = grid;
     // Only a real gain is celebrated. Getting the bet back, or part of a loss, is not dressed up as a win.
     const gain = won - bet, hot = new Set(wins.flatMap(w => w.cells));
-    machine.className = `machine ${gain > 0 ? 'won' : ''} ${hot.size ? 'show' : ''}`;
+    machine.className = `${cased} ${gain > 0 ? 'won' : ''} ${hot.size ? 'show' : ''}`;
     el.querySelectorAll('.reel').forEach((reel, c) => reel.querySelectorAll('.cell').forEach((x, row) => x.classList.toggle('hit', hot.has(row * size + c))));
     const mid = i => `${i % size + .5} ${Math.floor(i / size) + .5}`;
     $('.lines').innerHTML = wins.map((w, i) => `<path pathLength="1" style="--i:${i}" d="M${mid(w.cells[0])}L${mid(w.cells.at(-1))}"/>`).join('');
@@ -161,11 +170,11 @@ export function slots(el, t) {
       const m = machine.getBoundingClientRect();
       countUp($('#out b'), gain, c => 'You win ' + usd(c), 700);
       burst(m.left + m.width / 2, m.top + m.height / 2, Math.min(70, 14 + mult * 4));
-      if (mult >= 10) { await wait(700); await celebrate({ theme: theme(), title: mult >= 100 ? 'Jackpot' : mult >= 30 ? 'Huge win' : 'Big win', amount: won, format: usd, note: `${mult.toLocaleString('en-US')}x your bet`, grand: mult >= 30 }); }
+      if (mult >= 10) { await wait(700); await celebrate({ theme: look().win, title: mult >= 100 ? 'Jackpot' : mult >= 30 ? 'Huge win' : 'Big win', amount: won, format: usd, note: `${mult.toLocaleString('en-US')}x your bet`, grand: mult >= 30 }); }
     }
     if (reward) {
       if (gain > 0 || spins === 1) await wait(500);
-      await celebrate({ theme: theme(), title: spins === 1 ? 'Daily bonus' : 'Daily reward', amount: reward, format: usd, note: spins === 1 ? 'Everyone gets this on their first spin of the day' : `For ${spins} spins today`, grand: spins === 1 });
+      await celebrate({ theme: look().win, title: spins === 1 ? 'Daily bonus' : 'Daily reward', amount: reward, format: usd, note: spins === 1 ? 'Everyone gets this on their first spin of the day' : `For ${spins} spins today`, grand: spins === 1 });
     }
     if (!el.isConnected || !$('#reward')) return;
     $('#reward').innerHTML = rewardBar(spins);

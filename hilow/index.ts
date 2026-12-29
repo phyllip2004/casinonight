@@ -39,9 +39,11 @@ async function whoIs(env: Env, origin: string, token: string | undefined): Promi
 const door = (env: Env, status: number) => new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Hi-Low</title>
 <style>body{font:17px/1.5 system-ui,sans-serif;max-width:22rem;margin:18vh auto 0;padding:0 1.25rem;color:#fff3d6;background:#073b2d;text-align:center}a{display:block;padding:.8rem;border-radius:.6rem;background:#fff3d6;color:#073b2d;font-weight:600;text-decoration:none}</style>
 <div id="shut"><p>Open this one from Hi-Low.</p><a href="${env.HILOW_URL}/">Go to Hi-Low</a></div><script>
-const code=/(?:^#|&)hilow=([\\w-]{43})(?=&|$)/.exec(location.hash);
-if(code){const shut=document.getElementById('shut');shut.hidden=true;history.replaceState(null,'',location.pathname);
-fetch('/enter',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({code:code[1]})}).then(r=>{if(r.ok)location.replace('/');else shut.hidden=false},()=>{shut.hidden=false})}
+const said=k=>(location.hash.match('(?:^#|&)'+k+'=([A-Za-z0-9_-]{1,64})(?=&|$)')||[])[1],code=said('hilow');
+// Hi-Low can also ask for the remix maker, or for one remix
+const make=said('make'),one=said('creation'),to='/'+(one?'#remix/'+one:make==='new'?'#remix/new':make?'#remix/from/'+make:'');
+if(code&&code.length===43){const shut=document.getElementById('shut');shut.hidden=true;history.replaceState(null,'',location.pathname);
+fetch('/enter',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({code})}).then(r=>{if(r.ok)location.replace(to);else shut.hidden=false},()=>{shut.hidden=false})}
 </script></html>`, { status, headers: { 'content-type': 'text/html;charset=utf-8', 'cache-control': 'no-store', 'x-frame-options': 'DENY' } });
 
 const setCookie = (name: string, value: string) => `${name}=${value}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${LASTS}`;
@@ -54,6 +56,22 @@ async function seat(env: Env, who: Who) {
 async function seated(env: Env, req: Request, who: Who) {
   const [name, token] = (cookies(req).casino ?? '').split('.');
   return name === seatName(who.name) && !!token && !!await env.PLAYER.getByName(name.toLowerCase()).seat(token);
+}
+
+/** Remixes of the slot machine live on the platform, which checks what is shared. The page never holds the Hi-Low session, so it asks here. */
+async function remixes(env: Env, req: Request, url: URL): Promise<Response> {
+  const [, id, report] = url.pathname.match(/^\/api\/remixes(?:\/([\w-]{1,64})(\/report)?)?$/) ?? [], post = req.method === 'POST';
+  if ((url.pathname !== '/api/remixes' && !id) || (id && post !== !!report) || !['GET', 'POST'].includes(req.method)) return fail(404, 'Not found.');
+  const headers: Record<string, string> = { authorization: 'Bearer ' + cookies(req)[PASS], 'cf-connecting-ip': req.headers.get('cf-connecting-ip') ?? '' };
+  let body: string | undefined;
+  if (post) {
+    if (req.headers.get('origin') !== url.origin || !req.headers.get('content-type')?.startsWith('application/json')) return fail(403, 'Request refused.');
+    body = await req.text(); headers['content-type'] = 'application/json';
+    if (body.length > 4000) return fail(413, 'Request too large.');
+  }
+  const res = await ask(env, url.origin, id ? `/creations/${id}${report ?? ''}` : post ? '/creations' : '/gallery', { method: req.method, body }, headers);
+  const data = await res.json<{ error?: { message: string } }>();
+  return res.ok ? Response.json(data, { status: res.status, headers: { 'cache-control': 'no-store' } }) : fail(res.status, data.error?.message ?? 'Something went wrong. Try again.');
 }
 
 async function handle(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
@@ -80,6 +98,7 @@ async function handle(req: Request, env: Env, ctx: ExecutionContext): Promise<Re
   if (/^\/(api\/(signup|login|logout)|connect-x)(\/|$)/.test(path)) return fail(404, 'Not found.');
   if (isApi) {
     if (!await seated(env, req, who)) return fail(401, 'Open this one from Hi-Low.');
+    if (/^\/api\/remixes(\/|$)/.test(path)) return remixes(env, req, url);
     // Players who may not type to others can't sit at tables with a chat. They still play alone.
     if (path === '/api/table' && !who.chat) {
       if (req.headers.get('upgrade') !== 'websocket') return fail(403, 'Chat is off for you, so you can only play alone.');
