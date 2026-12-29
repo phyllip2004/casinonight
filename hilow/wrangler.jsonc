@@ -1,0 +1,21 @@
+{
+  // The Hi-Low Platform version, on its own address with its own players. The live game (../wrangler.jsonc) is separate.
+  "name": "casino-night-hilow-staging",
+  "main": "index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": { "directory": "../public", "binding": "ASSETS", "run_worker_first": true },
+  "services": [{ "binding": "HILOW", "service": "hi-low-platform-staging" }],
+  "durable_objects": {
+    "bindings": [
+      { "name": "PLAYER", "class_name": "Player" },
+      { "name": "HOUSE", "class_name": "House" },
+      { "name": "FLOOR", "class_name": "Floor" }
+    ]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Player", "House", "Floor"] }],
+  "triggers": { "crons": ["1 0 * * *"] }, // closes the day. X isn't connected here, so nothing is posted.
+  "vars": { "HILOW_URL": "https://hi-low-platform-staging.phyllip.workers.dev", "MAX_SIGNUPS_PER_IP": "0" },
+  "observability": { "enabled": true }
+}

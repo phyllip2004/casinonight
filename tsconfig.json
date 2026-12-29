@@ -4,5 +4,5 @@
     "types": ["@cloudflare/workers-types"], "strict": true, "noEmit": true, "skipLibCheck": true,
     "allowImportingTsExtensions": true, "allowJs": true, "noUncheckedIndexedAccess": false
   },
-  "include": ["src"]
+  "include": ["src", "hilow/index.ts"]
 }
