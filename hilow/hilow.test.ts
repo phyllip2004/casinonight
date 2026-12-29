@@ -29,6 +29,11 @@ describe('Casino Night inside Hi-Low', () => {
     for (const path of ['/api/signup', '/api/login']) expect((await call(path, { method: 'POST', body: { username: 'Lucky_Lou', password: '' }, cookie })).status).toBe(404);
     expect((await call('/connect-x', { cookie })).status).toBe(404);
   });
+  it('takes the longest name Hi-Low allows', async () => {
+    const { cookie } = await enter('l');
+    expect(await (await call('/api/me', { cookie })).json()).toMatchObject({ me: { username: 'Dapple_Gray_Rider_23' } });
+    expect((await call('/api/play', { method: 'POST', body: { game: 'slots', bet: 100 }, cookie })).status).toBe(200);
+  });
   it('does not let one player use the seat of another, and gives a lost seat back', async () => {
     const a = (await enter('a')).cookie, b = (await enter('b')).cookie;
     const mixed = [b.split('; ')[0], a.split('; ')[1]].join('; ');

@@ -10,7 +10,7 @@ const APP = 'casino-night', PASS = '__Host-hilow', LASTS = 30 * 86_400, FRESH = 
 const cookies = (req: Request) => Object.fromEntries((req.headers.get('cookie') ?? '').split(/;\s*/).map(c => { const i = c.indexOf('='); return [c.slice(0, i), c.slice(i + 1)]; })) as Record<string, string | undefined>;
 const fail = (status: number, error: string) => Response.json({ error }, { status, headers: { 'cache-control': 'no-store' } });
 
-/** Hi-Low usernames are 3 to 16 letters, numbers and single spaces, and unique without the spaces, so this is unique too. */
+/** Hi-Low usernames are 3 to 20 letters and numbers with single spaces or underscores between them. Those two count as the same there, so this is unique too. */
 export const seatName = (name: string) => name.replace(/ /g, '_');
 
 interface Who { name: string; chat: boolean }

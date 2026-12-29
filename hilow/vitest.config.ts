@@ -3,7 +3,7 @@ import { defineConfig } from 'vitest/config';
 
 // Stands in for the platform. The code is a letter 43 times over, and so is the session it gives.
 const people: Record<string, { name: string; registered: boolean; chat: boolean }> = {
-  a: { name: 'Lucky Lou', registered: true, chat: true }, b: { name: 'Quiet Sam', registered: true, chat: false }, g: { name: 'Merry Otter 12345', registered: false, chat: false },
+  a: { name: 'Lucky Lou', registered: true, chat: true }, b: { name: 'Quiet Sam', registered: true, chat: false }, l: { name: 'Dapple_Gray Rider_23', registered: true, chat: true }, g: { name: 'Merry Otter 12345', registered: false, chat: false },
 };
 const answer = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 async function platform(req: Request) {
