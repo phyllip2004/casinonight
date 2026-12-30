@@ -30,6 +30,12 @@ export class Player extends DurableObject<Env> {
     return { ok: true, token: await this.newSession() };
   }
 
+  /** Seats a player whom another service has already identified. Only the Hi-Low version calls this. The account can't be opened with a password. */
+  async enter(username: string): Promise<string> {
+    if (!this.kv.get('account')) this.kv.put('account', { username, salt: randomHex(16), hash: '' } satisfies Account);
+    return this.newSession();
+  }
+
   async exists() { return !!this.kv.get('account'); }
 
   async login(password: string): Promise<Reply<{ token: string }>> {

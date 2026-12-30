@@ -59,6 +59,7 @@ export function joinTable({ key, me, today, lost }) {
       if (mine !== ws || gone) return;
       clearTimeout(waiting);
       if (e.code === 4004) return end('That table is full. Pick another one.');
+      if (e.code === 4005) return end('Chat is off for you, so you can only play alone.');
       if (e.code === 4001) return end('You took a seat somewhere else, so this one was given up.');
       online = false;
       draw();

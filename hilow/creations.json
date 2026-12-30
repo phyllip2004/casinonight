@@ -1,0 +1,20 @@
+{
+  "fields": {
+    "size": ["3x3", "5x5"],
+    "scene": ["classic", "underwater", "western", "zombie"],
+    "machine": ["classic", "underwater", "western", "zombie"],
+    "win": ["classic", "underwater", "western", "zombie"],
+    "diamond": ["classic", "underwater", "western", "zombie"],
+    "crown": ["classic", "underwater", "western", "zombie"],
+    "seven": ["classic", "underwater", "western", "zombie"],
+    "bell": ["classic", "underwater", "western", "zombie"],
+    "clover": ["classic", "underwater", "western", "zombie"],
+    "bar": ["classic", "underwater", "western", "zombie"],
+    "lemon": ["classic", "underwater", "western", "zombie"],
+    "cherry": ["classic", "underwater", "western", "zombie"]
+  },
+  "name": [
+    ["Lucky", "Golden", "Neon", "Cosmic", "Spooky", "Dusty", "Sunken", "Salty", "Wild", "Shiny", "Royal", "Midnight", "Frosty", "Sunny", "Dizzy", "Groovy", "Velvet", "Mystic", "Turbo", "Wobbly"],
+    ["Reels", "Treasure", "Fortune", "Saloon", "Reef", "Graveyard", "Parade", "Carnival", "Machine", "Sevens", "Lagoon", "Canyon", "Moonlight", "Voyage", "Rodeo", "Party", "Jackpot", "Circus", "Harvest", "Safari"]
+  ]
+}

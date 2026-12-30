@@ -188,7 +188,8 @@ dialog::backdrop { background: #04211acc; }
 }
 
 /* Slots */
-.slots, .party { --sky: radial-gradient(circle at 50% 45%, #7a2a8a, #2a1650 75%); --case: linear-gradient(#ff5a4f, #b3161f); --halo: #ff5a4f80; --bulb: #ffc93c; --bulb2: #fff8e2; --ray1: #ff5a4f; --ray2: #7a2a8a; --dark: #2a1650; --trail: #ff2fa8; }
+.slots, .party, .machine.classic { --sky: radial-gradient(circle at 50% 45%, #7a2a8a, #2a1650 75%); --case: linear-gradient(#ff5a4f, #b3161f); --halo: #ff5a4f80; --bulb: #ffc93c; --bulb2: #fff8e2; --ray1: #ff5a4f; --ray2: #7a2a8a; --dark: #2a1650; --trail: #ff2fa8; }
+.swab.classic { --sky: radial-gradient(circle at 50% 45%, #7a2a8a, #2a1650 75%); --case: linear-gradient(#ff5a4f, #b3161f); --bulb: #ffc93c; --ray1: #ff5a4f; --ray2: #7a2a8a; }
 .underwater { --sky: linear-gradient(#0f8fb8, #06406f 60%, #042544); --case: linear-gradient(#19c3c9, #0a6b8f); --halo: #19e3e980; --bulb: #a5fff4; --bulb2: #ffffff; --ray1: #19c3c9; --ray2: #0a4d86; --dark: #042544; --trail: #ff5a8f; }
 .western { --sky: linear-gradient(#ffb347, #f0703a 45%, #b5402a 75%); --case: linear-gradient(#a8682f, #5e3416); --halo: #5e341699; --bulb: #ffd24d; --bulb2: #fff0c2; --ray1: #f0703a; --ray2: #8a3a1c; --dark: #4f1d14; --trail: #e23b34; }
 .zombie { --sky: linear-gradient(#1b1236, #24452f 75%, #16281b); --case: linear-gradient(#6fae3c, #2f5a22); --halo: #8dff5a66; --bulb: #b6ff7a; --bulb2: #efffd9; --ray1: #5e9a34; --ray2: #3a1f5c; --dark: #150d26; --trail: #b13bff; }
@@ -217,6 +218,12 @@ dialog::backdrop { background: #04211acc; }
 .lines { position: absolute; inset: 6px; width: calc(100% - 12px); height: calc(100% - 12px); pointer-events: none; }
 .lines path { stroke: var(--trail); stroke-width: .07; stroke-linecap: round; fill: none; opacity: .85; stroke-dasharray: 1; animation: trace .45s calc(var(--i) * .12s) ease-out backwards; }
 @keyframes trace { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.mixed { display: flex; align-items: center; gap: 10px; background: #0007; border-radius: 12px; padding: 6px 6px 6px 14px; text-align: left; } .mixed span { flex: 1; min-width: 0; line-height: 1.25; } .mixed b, .mixed small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .mixed .btn { min-height: 44px; padding: 0 16px; }
+.mixes { display: grid; gap: 10px; margin: 8px 0 20px; } .mixes > div { display: flex; align-items: center; gap: 12px; background: var(--deep); border-radius: 16px; padding: 8px 12px; } .mixes span:not(.faces) { flex: 1; min-width: 0; line-height: 1.25; } .mixes b, .mixes small { display: block; overflow: hidden; text-overflow: ellipsis; } .mixes .btn { min-height: 44px; padding: 0 16px; }
+.faces { flex: none; display: flex; gap: 2px; background: #fffaf0; border-radius: 10px; padding: 5px; } .faces svg { width: 26px; height: 26px; }
+.mixer .look { display: block; padding: 0; overflow: hidden; } .mixer .felt.slots { min-height: 0; padding: 12px; border-radius: 20px; } .mixer .machine { max-width: 210px; padding: 16px; } .mixer .machine::before { border-width: 6px; }
+.mixer .pick > svg { width: 56px; height: 56px; display: block; margin: 0 auto 6px; } .swab { display: block; height: 56px; border-radius: 10px; margin: 0 8px 6px; background: var(--sky); } .swab.case { background: var(--case); border: 5px dotted var(--bulb); } .swab.rays { background: repeating-conic-gradient(var(--ray1) 0 15deg, var(--ray2) 0 30deg); }
+.titled { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; } .titled b { flex: 1; font-size: 18px; } .titled .btn { min-height: 44px; padding: 0 14px; }
 .sizes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .sizes .spot { font: 400 17px/1 var(--sign); }
 .reward { text-align: center; font-size: 15px; background: #0007; border-radius: 12px; padding: 8px 12px; } .reward b { color: var(--gold); }
 .meter { height: 12px; border-radius: 6px; background: #0006; overflow: hidden; margin: 6px 0 4px; } .meter i { display: block; height: 100%; border-radius: 6px; background: linear-gradient(90deg, #ff8ae2, #ffc93c); transition: width .6s; }
