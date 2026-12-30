@@ -52,11 +52,19 @@ try { const saved = localStorage.getItem(KEY); if (Object.hasOwn(THEMES, saved))
 export const theme = () => current;
 export function setTheme(id) { current = id; try { localStorage.setItem(KEY, id); } catch { /* as above */ } }
 
-/** What a theme calls the symbol at a place in the list. The classic names are in the instructions. */
-export const slotTitle = i => THEMES[current].art?.[i][0];
+/** A look is made of pieces, each taken from one of the themes: the picture for every symbol, the backdrop, the machine
+    and the big win. `size` is which of the two machines it is played on. Remixes in the Hi-Low version mix the pieces. */
+export const setLook = (id, size = '3x3') => ({ size, scene: id, machine: id, win: id, ...Object.fromEntries(SLOT_NAMES.map(n => [n, id])) });
+let worn = null;
+/** Puts a mixed look on the machine, in place of the theme. */
+export function wear(look) { worn = look; }
+export const look = () => worn ?? setLook(current);
+
+/** What the look calls the symbol at a place in the list. The classic names are in the instructions. */
+export const slotTitle = i => THEMES[look()[SLOT_NAMES[i]]].art?.[i][0];
 
 /** The picture that stands for a classic symbol in a theme. */
-export function slotSymbol(name, id = current) {
+export function slotSymbol(name, id = look()[name]) {
   const own = THEMES[id].art?.[SLOT_NAMES.indexOf(name)];
   return own ? `<svg viewBox="0 0 64 64" role="img" aria-label="${own[0]}">${own[1]}</svg>` : symbol(name);
 }
