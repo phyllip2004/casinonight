@@ -3,9 +3,12 @@ import { avatarSvg, bill, freeChoices, fullCode, partValue, partsOf, randomAvata
 import { GAMES, usd } from './games.js';
 import { helpHtml } from './help.js';
 import { PETS, PET_PRICE, adoption, newPet } from './pets.js';
+import { remixPage } from './remix.js';
 import { moreOf } from './shapes.js';
 import { joinTable, newTableId, tableCard } from './table.js';
 
+/** The platform's address when the game runs inside Hi-Low, which then looks after accounts. */
+const HILOW = document.documentElement.dataset.hilow;
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const view = $('#view');
@@ -32,6 +35,12 @@ function toast(text) {
 }
 
 /* ---------- Top bar ---------- */
+/** Hi-Low's home and party buttons. The platform draws them, and this game's server passes on what they ask. */
+const ways = HILOW ? Object.assign(document.createElement('div'), { className: 'ways' }) : null;
+if (ways) import(`${HILOW}/sdk/v1/hilow.js`).then(({ showBar }) => showBar({
+  base: HILOW, appId: 'casino-night', within: ways,
+  call: async (method, path) => { const r = await api('hilow' + path, method === 'POST' ? {} : undefined); if (r.error) throw new Error(r.error); return r; },
+})).catch(() => { ways.innerHTML = `<a class="btn" href="${HILOW}/">Hi-Low</a>`; });
 const left = () => Math.max(0, S.resetsAt - Date.now() - S.skew);
 const clock = () => { const s = Math.floor(left() / 1000); return [s / 3600, s / 60 % 60, s % 60].map(n => String(Math.floor(n)).padStart(2, '0')).join(':'); };
 const profit = b => { const p = b - 50000; return !p ? 'Even' : `<span class="${p >= 0 ? 'up' : 'down'}">${p >= 0 ? 'Up' : 'Down'} ${usd(Math.abs(p))}</span>`; };
@@ -39,6 +48,7 @@ function top() {
   $('#top').innerHTML = `<div class="bar"><a class="brand" href="#lobby" aria-label="Casino Night lobby">Casino Night</a>
     <button id="ping" class="btn"></button><div class="stat">Resets in<b class="clock">${clock()}</b></div>
     ${S.me ? `<a class="stat money" href="#bank" aria-label="Your money and bank"><b>${usd(S.me.balance)}</b>${profit(S.me.balance + S.me.cashed)}</a><a class="me" href="#avatar" aria-label="Change your avatar">${avatarSvg(S.me.avatar)}</a>` : ''}</div>`;
+  if (ways) $('#top .bar').prepend(ways);
   S.party?.ping();
 }
 let turning = false;
@@ -71,7 +81,7 @@ function board() {
   return (c ? `<div class="champ">${avatarSvg(c.avatar)}<div>${c.profit > 0 ? "Yesterday's winner" : 'The house won yesterday. Closest was'}<b>${esc(c.username)}</b>${c.profit > 0 ? `earned ${usd(c.profit)}` : `finished with ${usd(c.balance)}`}</div></div>` : '') +
     `<div class="board"><h2>Today's leaders</h2>${b.top.length ? `<ol>${b.top.slice(0, 10).map((p, i) => standing(p, i + 1)).join('')}</ol>` : '<p>Nobody has placed a bet yet today. First on the board gets the top spot.</p>'}
     ${b.fallen?.length ? `<h3>Biggest falls today</h3><ul>${b.fallen.map(p => standing(p, '')).join('')}</ul>` : ''}
-    <p>${b.rank ? `You are number ${b.rank.toLocaleString('en-US')} of ${b.players.toLocaleString('en-US')}.${S.me?.peak ? ` Your peak today was ${usd(S.me.peak)}.` : ''} ` : ''}${window.casinoDemo ? 'The other names here are samples. ' : ''}The leader at midnight UTC is announced on X. Money still on a table does not count.</p></div>`;
+    <p>${b.rank ? `You are number ${b.rank.toLocaleString('en-US')} of ${b.players.toLocaleString('en-US')}.${S.me?.peak ? ` Your peak today was ${usd(S.me.peak)}.` : ''} ` : ''}${window.casinoDemo ? 'The other names here are samples. ' : ''}${HILOW ? '' : 'The leader at midnight UTC is announced on X. '}Money still on a table does not count.</p></div>`;
 }
 setInterval(() => { if (!document.hidden && $('#board')) loadBoard(); }, 20000);
 
@@ -80,6 +90,7 @@ setInterval(() => { if (!document.hidden && $('#board')) loadBoard(); }, 20000);
 const HELPLINE = `<aside class="helpline" aria-label="Help with gambling"><p>If you or anyone you know has a gambling problem, call or text <b>1-800-MY-RESET</b> <span>(1-800-697-3738)</span> for free, confidential, 24/7 support from the National Problem Gambling Helpline, across all 50 U.S. states.</p>
   <div><a class="btn" href="tel:+18006973738">Call</a><a class="btn" href="sms:+18006973738">Text</a></div></aside>`;
 function welcome() {
+  if (HILOW) { view.innerHTML = `<div class="wrap"><p class="notice">Open Casino Night from Hi-Low to go on. <a href="${HILOW}/">Go to Hi-Low</a></p></div>`; return; }
   view.innerHTML = `<section class="poster"><div><div class="art">${POSTER}</div><div class="words"><h1>Casino Night</h1>
     <p class="lede">Everyone in the world starts the day with $500 of play money. Win as much as you can before midnight UTC. Lose it all and you are out until tomorrow.</p></div>
     <form class="join" id="join"><h2 id="jt">Take a seat</h2>
@@ -117,7 +128,7 @@ function lobby() {
     <a class="bankbar" href="#bank"><span>In your bank <b>${usd(S.me.bank)}</b></span><span class="btn">${S.me.balance > 50000 && !S.me.table ? `Cash out up to ${usd(S.me.balance - 50000)}` : 'Bank and shop'}</span></a>
     <div id="jump"></div>
     <div class="lobby"><section><h2 id="pick">Pick a table</h2><div class="tiles">${tiles()}</div><div id="open-tables"></div></section><aside id="board">${board()}</aside></div>
-    <p style="margin-top:24px">Playing as <b>${esc(S.me.username)}</b>. <a href="#avatar">Change your avatar or get a pet</a>. ${window.casinoDemo ? '' : '<button class="link" id="out-btn">Sign out</button>'}</p>${S.me.bust ? '' : HELPLINE}</div>`;
+    <p style="margin-top:24px">Playing as <b>${esc(S.me.username)}</b>. <a href="#avatar">Change your avatar or get a pet</a>. ${HILOW ? `<a href="${HILOW}/">Back to Hi-Low</a>` : window.casinoDemo ? '' : '<button class="link" id="out-btn">Sign out</button>'}</p>${S.me.bust ? '' : HELPLINE}</div>`;
   if (!S.me.bust && !window.casinoDemo) social();
   if ($('#out-btn')) $('#out-btn').onclick = async () => { await api('logout', {}); S.me = null; show(); };
 }
@@ -407,6 +418,7 @@ function show() {
   if (!S.me) return welcome();
   if (id === 'avatar') return avatarPage(seat, part);
   if (id === 'bank') return bankPage();
+  if (HILOW && id === 'remix') return remixPage(view, { api, toast, me: () => S.me, lost: () => { S.me = null; show(); } }, seat, part);
   if (open && window.casinoDemo) return room(id);
   if (open && !key && seat !== 'alone') return picker(id);
   if (open) {

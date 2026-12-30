@@ -48,6 +48,17 @@ The server keeps the sign-in and renews it by itself. If X ever refuses it, the 
 
 The scheduled run fires at one minute past midnight UTC, so scores from the last seconds can arrive. It runs again every ten minutes to retry a post that X did not accept.
 
+## The Hi-Low version
+
+`hilow/` is this game inside the [Hi-Low Platform](https://github.com/phyllip2004/hi-low-platform), for its registered players only. It is a separate Worker (`casino-night-hilow-staging`) with its own players and leaderboard; the live game and its accounts are not involved. `hilow/index.ts` stands in front of the same server code:
+
+- Hi-Low opens `/enter#hilow=<one-time code>`. The Worker trades the code for a Hi-Low session, over a service binding, and seats the player under their Hi-Low username. There are no passwords, and signing up here is closed.
+- Every request needs that session, and it is checked with Hi-Low again after 30 seconds. Someone who signs out of Hi-Low, or is no longer registered, is shut out. A table that is already open stays connected until the page is closed.
+- The header has Hi-Low's own two buttons, for the way back and the player's party. The platform draws them (`showBar` in its SDK), and the Worker passes on what they ask under `/api/hilow/party`.
+- A player whose chat is off in Hi-Low can only play alone, because shared tables have a chat.
+- The slot machine has no theme or size buttons there. Those choices are the pieces of **remixes** (`public/remix.js`): a picture for each symbol, the backdrop, the machine, the big win, and 3 x 3 or 5 x 5. Players mix them, share them through Hi-Low, and pick each other's. A remix never changes what a machine pays: the server only learns the size, as in the live game. `hilow/creations.json` is the format that the platform checks; install it with Hi-Low's `scripts/set-format.mjs`.
+- X is not connected, so no winner is posted.
+
 ## Rules worth knowing
 
 - A player with less than $1 and no open round is out until the reset.

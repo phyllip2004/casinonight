@@ -34,9 +34,10 @@ const json = (body: unknown, status = 200, headers: HeadersInit = {}) =>
   Response.json(body, { status, headers: { 'cache-control': 'no-store', ...headers } });
 const fail = (status: number, error: string) => json({ error }, status);
 
-/** The cookie is "username.token". The username only picks the object; the token proves who it is. */
+/** The cookie is "username.token". The username only picks the object; the token proves who it is.
+ * Names here are up to 16 characters, and up to 20 in the Hi-Low version. */
 function session(req: Request) {
-  const m = req.headers.get('cookie')?.match(/(?:^|;\s*)casino=([A-Za-z0-9_]{3,16})\.([0-9a-f]{48})(?:;|$)/);
+  const m = req.headers.get('cookie')?.match(/(?:^|;\s*)casino=([A-Za-z0-9_]{3,20})\.([0-9a-f]{48})(?:;|$)/);
   return m ? { username: m[1], token: m[2] } : null;
 }
 const cookie = (value: string, url: URL, age: number) =>
