@@ -1,4 +1,7 @@
 /* How to play each game. `pays` tables are checked against the server's own numbers in test/help.test.ts. */
+import { SLOT_NAMES } from './pays.js';
+import { slotSymbol, slotTitle } from './themes.js';
+
 const LEAVE = 'You can leave in the middle and come back. The round waits for you, but only until the midnight UTC reset.';
 
 export const HELP = {
@@ -74,12 +77,12 @@ export const HELP = {
     goal: 'Line up three or more matching symbols.',
     steps: [
       'Pick a machine: <b>3 x 3</b> for quick spins, or <b>5 x 5</b> for more lines and more frequent wins.',
-      'Pick a theme if you like: Classic, Underwater, Western or Zombie. It changes the pictures and colours, never the odds. The table under the machine shows what each picture pays.',
+      'Pick a theme if you like: Classic, Underwater, Western or Zombie. It changes the pictures and colours, never the odds. The payouts below show the pictures of the theme you picked.',
       'Choose a bet and press Spin. One bet covers every line.',
       'Every row, every column and both corner-to-corner diagonals count. Three or more of the same symbol next to each other on a line wins.',
       'If several lines win at once, their payouts are added together.',
     ],
-    pays: { head: ['Classic symbol', '3x3', '5x5: 3', '4', '5'], rows: [
+    pays: { head: ['Symbol', '3x3', '5x5: 3', '4', '5'], rows: [
       ['Diamond', '300x', '8x', '60x', '1,000x'], ['Crown', '100x', '3x', '20x', '200x'], ['Seven', '50x', '2x', '6x', '50x'], ['Bell', '20x', '1x', '5x', '30x'],
       ['Clover', '10x', '1x', '3x', '15x'], ['Bar', '5x', '1x', '3x', '15x'], ['Lemon', '2x', '1x', '2x', '8x'], ['Cherry', '1x', '1x', '2x', '8x']] },
     more: [
@@ -114,12 +117,15 @@ export const HELP = {
 };
 
 /** Inside Hi-Low the choices of the slot machine are in its remixes. */
-if (globalThis.document?.documentElement.dataset.hilow) HELP.slots.steps.splice(0, 2, 'Tap <b>Remixes</b> to pick another machine or make your own. A remix changes the pictures and colours, never the payouts. The table under the machine shows what each picture pays.', 'Machines come as <b>3 x 3</b> for quick spins, or <b>5 x 5</b> for more lines and more frequent wins.');
+const HILOW = globalThis.document?.documentElement.dataset.hilow;
+if (HILOW) HELP.slots.steps.splice(0, 2, 'Tap <b>Remixes</b> to pick another machine or make your own. A remix changes the pictures and colours, never the payouts. The payouts below show the pictures of your machine.', 'Machines come as <b>3 x 3</b> for quick spins, or <b>5 x 5</b> for more lines and more frequent wins.');
 
 export const helpHtml = (id, name) => {
-  const h = HELP[id], row = (cells, tag) => `<tr>${cells.map((c, i) => (i || tag === 'th' ? `<${tag}${tag === 'th' ? ' scope="col"' : ''}>${c}</${tag}>` : `<th scope="row">${c}</th>`)).join('')}</tr>`;
+  const h = HELP[id], rows = id === 'slots' ? h.pays.rows.map(([name, ...r], i) => [`<span class="pic">${slotSymbol(SLOT_NAMES[i])}${slotTitle(i) ?? name}</span>`, ...r]) : h.pays.rows;
+  const row = (cells, tag) => `<tr>${cells.map((c, i) => (i || tag === 'th' ? `<${tag}${tag === 'th' ? ' scope="col"' : ''}>${c}</${tag}>` : `<th scope="row">${c}</th>`)).join('')}</tr>`;
   return `<div class="htop"><h2 id="help-title">${name}</h2><button class="btn quiet" data-close>Close</button></div>
     <div class="hbody" tabindex="0"><p class="goal">${h.goal}</p><h3>How to play</h3><ol>${h.steps.map(s => `<li>${s}</li>`).join('')}</ol>
-    <h3>Payouts</h3><table><thead>${row(h.pays.head, 'th')}</thead><tbody>${h.pays.rows.map(r => row(r, 'td')).join('')}</tbody></table>
-    <h3>Good to know</h3><ul>${[...h.more, 'The smallest bet is $1.'].map(s => `<li>${s}</li>`).join('')}</ul></div>`;
+    <h3>Payouts</h3><table><thead>${row(h.pays.head, 'th')}</thead><tbody>${rows.map(r => row(r, 'td')).join('')}</tbody></table>
+    <h3>Winning the day</h3><p>Your score is the money you have at midnight UTC, plus anything you cashed out today. The highest score wins${HILOW ? '' : ' and is announced on X'}. Money still on a table does not count.</p>
+    <h3>Good to know</h3><ul>${[...h.more, 'The smallest bet is $1.', 'This is play money. It has no real value, and nothing here is sold for real money.'].map(s => `<li>${s}</li>`).join('')}</ul></div>`;
 };

@@ -60,6 +60,9 @@ let worn = null;
 export function wear(look) { worn = look; }
 export const look = () => worn ?? setLook(current);
 
+/** What the look calls the symbol at a place in the list. The classic names are in the instructions. */
+export const slotTitle = i => THEMES[look()[SLOT_NAMES[i]]].art?.[i][0];
+
 /** The picture that stands for a classic symbol in a theme. */
 export function slotSymbol(name, id = look()[name]) {
   const own = THEMES[id].art?.[SLOT_NAMES.indexOf(name)];

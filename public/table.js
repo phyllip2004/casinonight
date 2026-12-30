@@ -69,7 +69,7 @@ export function joinTable({ key, me, today, lost }) {
   }
   const note = (username, what) => lines.push({ username, what });
   const end = why => { leave(); lost(why); };
-  /** While the chat is scrolled out of sight, new messages show in the top bar instead of the clock. */
+  /** While the chat is scrolled out of sight, new messages show in the top bar instead of the name of the game. */
   const signal = () => {
     const b = $('#ping'), on = !gone && away && unread > 0 && !$('#chat')?.open;
     if (!b) return;
