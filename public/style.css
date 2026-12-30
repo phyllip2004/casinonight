@@ -63,13 +63,17 @@ input { width: 100%; min-height: 48px; padding: 0 14px; border-radius: 10px; bor
 .tile div { padding: 0 14px 14px; line-height: 1.25; font-size: 14px; }
 .tile h3 { font-size: clamp(15px, 4.2vw, 21px); margin-bottom: 4px; }
 .board { background: var(--deep); border-radius: 16px; padding: 18px; }
-.board ol { list-style: none; margin: 0; padding: 0; }
+.board ol, .board ul { list-style: none; margin: 0; padding: 0; }
 .board li .face { width: 36px; height: 36px; }
 .board li { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 8px; font-variant-numeric: tabular-nums; }
 .board li span:first-child { width: 1.3em; font-weight: 800; }
-.board li .face + span { flex: 1; overflow: hidden; text-overflow: ellipsis; }
-.board li b { font-weight: 800; }
-.board li:first-child { background: var(--gold); color: var(--ink); }
+.board li .who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.board li small { display: block; font-size: 13px; }
+.board li .lost { color: #ffb0a6; }
+.board h3 { margin-top: 16px; }
+.board li b { font-weight: 800; text-align: right; }
+.board ol li:first-child { background: var(--gold); color: var(--ink); }
+.board ol li:first-child .lost { color: #8f1610; }
 .board li.me { outline: 2px solid var(--cream); }
 .board p { font-size: 14px; margin-top: 12px; }
 .champ { display: flex; gap: 14px; align-items: center; background: var(--cream); color: var(--ink); border-radius: 16px; padding: 16px 18px; margin-bottom: 12px; }

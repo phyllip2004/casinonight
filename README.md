@@ -62,6 +62,7 @@ The scheduled run fires at one minute past midnight UTC, so scores from the last
 ## Rules worth knowing
 
 - A player with less than $1 and no open round is out until the reset.
+- The leaderboard ranks by the score now, and shows each player's highest score of the day next to it, so everyone can see what playing on cost. Players who fell the furthest are listed below the leaders. The peak decides nothing, and is wiped at the reset.
 - Money on an unfinished round does not count towards the score, and the round is dropped at the reset.
 - Only winnings above $500 are banked. Players can cash them out during the day, and the rest is banked at the reset. Banked money never returns to the tables, but what was cashed out today still counts towards today's score.
 - The first pet is free and more cost $500 each. A player chooses whether their own face or a pet is their profile picture, which is also what the winner post shows.

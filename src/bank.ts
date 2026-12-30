@@ -19,6 +19,8 @@ export const emptyBank = (): Bank => ({ money: 0, owned: [], pets: {} });
 export const winnings = (d: Day) => Math.max(0, d.balance - START);
 /** What ranks a player: cashing out must never cost a place on the leaderboard. */
 export const score = (d: Day) => d.balance + (d.cashed ?? 0);
+/** The highest score of the day. Everyone starts it at $500, so it is never less. */
+export const peak = (d: Day) => Math.max(START, d.peak ?? 0, score(d));
 
 /** Ends an earlier day by banking what was won and not cashed out. The caller stores both parts together, so it happens once. */
 export function nextDay(bank: Bank, old: Day, today: string): { bank: Bank; day: Day } {
