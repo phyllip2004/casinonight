@@ -35,6 +35,12 @@ function toast(text) {
 }
 
 /* ---------- Top bar ---------- */
+/** Hi-Low's home and party buttons. The platform draws them, and this game's server passes on what they ask. */
+const ways = HILOW ? Object.assign(document.createElement('div'), { className: 'ways' }) : null;
+if (ways) import(`${HILOW}/sdk/v1/hilow.js`).then(({ showBar }) => showBar({
+  base: HILOW, appId: 'casino-night', within: ways,
+  call: async (method, path) => { const r = await api('hilow' + path, method === 'POST' ? {} : undefined); if (r.error) throw new Error(r.error); return r; },
+})).catch(() => { ways.innerHTML = `<a class="btn" href="${HILOW}/">Hi-Low</a>`; });
 const left = () => Math.max(0, S.resetsAt - Date.now() - S.skew);
 const clock = () => { const s = Math.floor(left() / 1000); return [s / 3600, s / 60 % 60, s % 60].map(n => String(Math.floor(n)).padStart(2, '0')).join(':'); };
 const profit = b => { const p = b - 50000; return !p ? 'Even' : `<span class="${p >= 0 ? 'up' : 'down'}">${p >= 0 ? 'Up' : 'Down'} ${usd(Math.abs(p))}</span>`; };
@@ -42,6 +48,7 @@ function top() {
   $('#top').innerHTML = `<div class="bar"><a class="brand" href="#lobby" aria-label="Casino Night lobby">Casino Night</a>
     <button id="ping" class="btn"></button><div class="stat">Resets in<b class="clock">${clock()}</b></div>
     ${S.me ? `<a class="stat money" href="#bank" aria-label="Your money and bank"><b>${usd(S.me.balance)}</b>${profit(S.me.balance + S.me.cashed)}</a><a class="me" href="#avatar" aria-label="Change your avatar">${avatarSvg(S.me.avatar)}</a>` : ''}</div>`;
+  if (ways) $('#top .bar').prepend(ways);
   S.party?.ping();
 }
 let turning = false;

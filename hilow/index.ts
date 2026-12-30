@@ -74,6 +74,20 @@ async function remixes(env: Env, req: Request, url: URL): Promise<Response> {
   return res.ok ? Response.json(data, { status: res.status, headers: { 'cache-control': 'no-store' } }) : fail(res.status, data.error?.message ?? 'Something went wrong. Try again.');
 }
 
+/** The player's Hi-Low party, for the button in the page. Passed on for the same reason. */
+async function party(env: Env, req: Request, url: URL): Promise<Response> {
+  const does = url.pathname.match(/^\/api\/hilow\/party(\/pick|\/leave|\/invites\/[\w-]{1,64}\/(?:join|decline))?$/), post = req.method === 'POST';
+  if (!does || post !== !!does[1] || !['GET', 'POST'].includes(req.method)) return fail(404, 'Not found.');
+  const headers: Record<string, string> = { authorization: 'Bearer ' + cookies(req)[PASS], 'cf-connecting-ip': req.headers.get('cf-connecting-ip') ?? '' };
+  if (post) {
+    if (req.headers.get('origin') !== url.origin || !req.headers.get('content-type')?.startsWith('application/json')) return fail(403, 'Request refused.');
+    headers['content-type'] = 'application/json';
+  }
+  const res = await ask(env, url.origin, '/party' + (does[1] ?? ''), { method: req.method, body: post ? '{}' : undefined }, headers);
+  const data = await res.json<{ error?: { message: string } }>();
+  return res.ok ? Response.json(data, { headers: { 'cache-control': 'no-store' } }) : fail(res.status, data.error?.message ?? 'Something went wrong. Try again.');
+}
+
 async function handle(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const url = new URL(req.url), path = url.pathname;
   if (path === '/enter') {
@@ -99,6 +113,7 @@ async function handle(req: Request, env: Env, ctx: ExecutionContext): Promise<Re
   if (isApi) {
     if (!await seated(env, req, who)) return fail(401, 'Open this one from Hi-Low.');
     if (/^\/api\/remixes(\/|$)/.test(path)) return remixes(env, req, url);
+    if (path.startsWith('/api/hilow/')) return party(env, req, url);
     // Players who may not type to others can't sit at tables with a chat. They still play alone.
     if (path === '/api/table' && !who.chat) {
       if (req.headers.get('upgrade') !== 'websocket') return fail(403, 'Chat is off for you, so you can only play alone.');

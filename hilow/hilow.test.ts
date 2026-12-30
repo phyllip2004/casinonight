@@ -52,6 +52,15 @@ describe('Casino Night inside Hi-Low', () => {
     expect(await (await post('/api/remixes/abc/report')).json()).toMatchObject({ path: '/api/v1/app/creations/abc/report' });
     expect((await post('/api/remixes', { origin: 'https://evil.test' })).status).toBe(403);
   });
+  it('passes the party on to Hi-Low, and nothing else', async () => {
+    const { cookie } = await enter('a'), post = (path: string, headers = {}) => call('/api/hilow' + path, { method: 'POST', body: {}, cookie, headers });
+    expect((await call('/api/hilow/party')).status).toBe(401);
+    expect(await (await call('/api/hilow/party', { cookie })).json()).toMatchObject({ path: '/api/v1/app/party', method: 'GET' });
+    for (const path of ['/party/pick', '/party/leave', '/party/invites/abc/join', '/party/invites/abc/decline']) expect(await (await post(path)).json(), path).toMatchObject({ path: '/api/v1/app' + path, method: 'POST' });
+    for (const path of ['/party', '/me', '/party/invites', '/party/invites/a%2Fb/join', '/party/pick/x']) expect((await post(path)).status, path).toBe(404);
+    expect((await call('/api/hilow/party/leave', { cookie })).status).toBe(404);
+    expect((await post('/party/leave', { origin: 'https://evil.test' })).status).toBe(403);
+  });
   it('keeps players without chat away from shared tables', async () => {
     const { cookie } = await enter('b');
     const sit = (cookie: string) => call('/api/table?game=slots&table=0123abcd', { cookie, headers: { upgrade: 'websocket' } });

@@ -10,8 +10,8 @@ async function platform(req: Request) {
   const path = new URL(req.url).pathname;
   if (req.headers.get('origin') !== 'https://casino.test') return answer({}, 403);
   if (path === '/api/v1/app/session') { const { appId, code } = await req.json() as any; return appId === 'casino-night' && people[code[0]] ? answer({ token: code }, 201) : answer({}, 403); }
-  // Remixes: says back what it was sent, so the test sees that it arrived whole
-  if (/\/(gallery|creations)/.test(path)) return req.headers.get('authorization') ? answer({ path, method: req.method, body: req.method === 'POST' ? await req.json() : null }, path.endsWith('/bad') ? 404 : 200) : answer({}, 401);
+  // Remixes and the party: says back what it was sent, so the test sees that it arrived whole
+  if (/\/(gallery|creations|party)/.test(path)) return req.headers.get('authorization') ? answer({ path, method: req.method, body: req.method === 'POST' ? await req.json() : null }, path.endsWith('/bad') ? 404 : 200) : answer({}, 401);
   const p = people[req.headers.get('authorization')?.slice(7, 8) ?? ''];
   return p ? answer({ player: { displayName: p.name, registered: p.registered }, chat: p.chat }) : answer({}, 401);
 }
